@@ -102,7 +102,7 @@ class PaletteStoreTestCase(unittest.TestCase):
                     op()
 
         self.paths.palettes_file.write_text(
-            json.dumps({"version": 1, "entries": [{"name": "x", "hex": "bad"}]}),
+            json.dumps({"version": 1, "entries": [{"name": "x", "hex": "not-hex"}]}),
             encoding="utf-8",
         )
         with self.assertRaises(StorageError):
