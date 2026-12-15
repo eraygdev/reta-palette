@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Color Palette Catalog</title>
+  <link rel="stylesheet" href="/static/css/common.css">
+  <style>
+    .topbar {
+      padding: 16px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      gap: 14px;
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group {
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+    }
+
+    .stats {
+      font-size: 0.85rem;
+      color: var(--ui-muted);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 260px;
+      max-width: 380px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-surface);
+      color: var(--ui-text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--ui-accent);
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .category-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .category-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ui-text);
+      letter-spacing: 0.02em;
+    }
+
+    .category-line {
+      flex: 1;
+      height: 1px;
+      background: var(--ui-border);
+    }
+
+    .category-count {
+      font-size: 0.78rem;
+      color: var(--ui-muted);
+      font-weight: 500;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--ui-surface);
+      border: 1px solid var(--ui-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ui-text);
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--ui-border);
+      color: var(--ui-muted);
+      background: var(--ui-surface-2);
+    }
+
+    .badge-source {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
+    }
+
+    .badge-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .card-body {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .preview-stage {
+      border-radius: 8px;
+      border: 1px solid var(--ui-border);
+      background: var(--stage-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      gap: 6px;
+    }
+
+    .preview-stage.is-checker {
+      background-color: #2A2D37;
+      background-image:
+        linear-gradient(45deg, #323642 25%, transparent 25%),
+        linear-gradient(-45deg, #323642 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #323642 75%),
+        linear-gradient(-45deg, transparent 75%, #323642 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .pixel-canvas {
+      width: 64px;
+      height: 64px;
+      image-rendering: pixelated;
+      border-radius: 4px;
+    }
+
+    .preview-label {
+      font-size: 0.68rem;
+      color: var(--ui-muted);
+    }
+
+    .ramps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ramp-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ui-muted);
+      margin-bottom: 4px;
+    }
+
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .swatch {
+      background: var(--ui-surface-2);
+      border: 1px solid var(--ui-border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+      text-align: center;
+      padding: 0;
+      color: inherit;
+    }
+
+    .swatch:hover {
+      transform: translateY(-2px);
+      border-color: var(--ui-text);
+    }
+
+    .swatch-color {
+      height: 30px;
+      width: 100%;
+    }
+
+    .swatch-meta {
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .swatch-role {
+      font-size: 0.64rem;
+      color: var(--ui-muted);
+      font-weight: 600;
+    }
+
+    .swatch-hex {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.66rem;
+      color: var(--ui-text);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--ui-muted);
+      border: 1px dashed var(--ui-border);
+      border-radius: 12px;
+    }
+
+    .modal {
+      max-width: 480px;
+      gap: 16px;
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .color-picker {
+      width: 54px;
+      height: 38px;
+    }
+
+    .category-chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .category-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-bg);
+    }
+
+    .category-row-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .category-row-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .category-row-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .inline-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--ui-muted);
+    }
+
+    @media (max-width: 480px) {
+      .card-body {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-stage {
+        flex-direction: row;
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="header-row">
+        <div class="title-group">
+          <h1>Color Palette Catalog</h1>
+          <span id="stats" class="stats"></span>
+        </div>
+        <div class="toolbar-actions">
+          <div id="stage-switcher" class="filter-group" title="Preview canvas backdrop">
+            <button type="button" class="chip is-active" data-stage="cave">Cave</button>
+            <button type="button" class="chip" data-stage="sky">Sky</button>
+            <button type="button" class="chip" data-stage="checker">Grid</button>
+          </div>
+          <button type="button" id="add-color-btn" class="btn btn-primary">+ New Color</button>
+          <button type="button" id="manage-categories-btn" class="btn">Categories</button>
+          <a href="/api/export/css" class="btn">Export CSS</a>
+          <button type="button" id="download-all-gpl" class="btn">Export .gpl</button>
+          <a id="open-editor-link" href="/editor" target="_blank" rel="noopener" class="btn" style="display: none;">Open
+            Editor ↗</a>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="search-box">
+          <input id="search-input" type="search" placeholder="Search name, hex, category (Esc to clear)...">
+        </div>
+        <div id="mode-filters" class="filter-group">
+          <button type="button" class="chip is-active" data-mode="all">All Modes</button>
+          <button type="button" class="chip" data-mode="vibrant">Vibrant</button>
+          <button type="button" class="chip" data-mode="natural">Natural</button>
+        </div>
+        <div id="category-filters" class="filter-group"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="catalog-root" class="main"></main>
+
+  <!-- Add / Edit Color Modal -->
+  <div id="color-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="color-modal-title">
+    <form id="color-form" class="modal">
+      <div class="modal-header">
+        <h2 id="color-modal-title" class="modal-title">Add Color</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="color">Close</button>
+      </div>
+
+      <div id="color-form-error" class="form-error"></div>
+
+      <div class="field">
+        <label class="field-label" for="color-name-input">Palette Name</label>
+        <input id="color-name-input" class="input" type="text" placeholder="e.g. emerald" required>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="color-hex-input">Source Color</label>
+        <div class="color-row">
+          <input id="color-picker-input" class="color-picker" type="color" value="#3BB143">
+          <input id="color-hex-input" class="input" type="text" value="#3BB143" placeholder="#3BB143" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Material Mode</span>
+        <div id="modal-mode-group" class="filter-group">
+          <button type="button" class="chip is-active" data-hint="auto">Auto</button>
+          <button type="button" class="chip" data-hint="vibrant">Vibrant</button>
+          <button type="button" class="chip" data-hint="natural">Natural</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Category (select existing or enter new)</span>
+        <div class="category-picker-box">
+          <input id="modal-category-search" class="input" type="search" placeholder="Filter existing categories...">
+          <div id="modal-category-chips" class="category-chip-list"></div>
+          <input id="modal-new-category" class="input" type="text" placeholder="Or type new category name...">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="color">Cancel</button>
+        <button type="submit" id="color-submit-btn" class="btn btn-primary">Save Color</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Delete Color Confirmation Modal -->
+  <div id="delete-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="delete-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="delete-modal-title" class="modal-title">Confirm Deletion</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="delete">Close</button>
+      </div>
+      <p id="delete-modal-message"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="delete">Cancel</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categories Manager Modal -->
+  <div id="category-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="category-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="category-modal-title" class="modal-title">Manage Categories</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="category">Close</button>
+      </div>
+
+      <div id="category-form-error" class="form-error"></div>
+
+      <form id="create-category-form" class="inline-row">
+        <input id="new-category-name-input" class="input" type="text" placeholder="New category name..." required>
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+
+      <div id="category-manager-list" class="field"></div>
+    </div>
+  </div>
+
+  <!-- Rename Category Modal -->
+  <div id="rename-category-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="rename-cat-title">
+    <form id="rename-category-form" class="modal">
+      <div class="modal-header">
+        <h2 id="rename-cat-title" class="modal-title">Rename Category</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="renameCategory">Close</button>
+      </div>
+      <div id="rename-cat-error" class="form-error"></div>
+      <div class="field">
+        <label class="field-label" for="rename-cat-input">New Category Name</label>
+        <input id="rename-cat-input" class="input" type="text" required>
+      </div>
+      <label class="checkbox-row">
+        <input id="rename-cat-merge" type="checkbox">
+        <span>If target category exists, merge all colors into it</span>
+      </label>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="renameCategory">Cancel</button>
+        <button type="submit" class="btn btn-primary">Apply</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import {
+      TONE_DEFS,
+      apiJson,
+      createToaster,
+      hexToRgb,
+      initTabLifecycle,
+      normalizeHex6
+    } from "/static/js/core.js";
+
+    const STAGE_COLORS = {
+      cave: "#14161D",
+      sky: "#CFE8F7",
+      checker: "checker"
+    };
+
+    const state = {
+      palettes: [],
+      categories: [],
+      query: "",
+      mode: "all",
+      category: "all",
+      stage: "cave",
+      editorUrl: "",
+      editingName: null,
+      modalHint: "auto",
+      modalCategory: "",
+      deleteTargetName: null,
+      renameTargetCategory: null
+    };
+
+    const catalogRoot = document.getElementById("catalog-root");
+    const statsEl = document.getElementById("stats");
+    const searchInput = document.getElementById("search-input");
+    const categoryFiltersEl = document.getElementById("category-filters");
+    const modeFiltersEl = document.getElementById("mode-filters");
+    const stageSwitcherEl = document.getElementById("stage-switcher");
+    const exportAllBtn = document.getElementById("download-all-gpl");
+    const toastEl = document.getElementById("toast");
+
+    const colorModalBackdrop = document.getElementById("color-modal-backdrop");
+    const colorModalTitle = document.getElementById("color-modal-title");
+    const colorForm = document.getElementById("color-form");
+    const colorFormError = document.getElementById("color-form-error");
+    const colorNameInput = document.getElementById("color-name-input");
+    const colorPickerInput = document.getElementById("color-picker-input");
+    const colorHexInput = document.getElementById("color-hex-input");
+    const modalModeGroup = document.getElementById("modal-mode-group");
+    const modalCatSearch = document.getElementById("modal-category-search");
+    const modalCatChips = document.getElementById("modal-category-chips");
+    const modalNewCatInput = document.getElementById("modal-new-category");
+
+    const deleteModalBackdrop = document.getElementById("delete-modal-backdrop");
+    const deleteModalMessage = document.getElementById("delete-modal-message");
+    const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+    const categoryModalBackdrop = document.getElementById("category-modal-backdrop");
+    const categoryFormError = document.getElementById("category-form-error");
+    const createCategoryForm = document.getElementById("create-category-form");
+    const newCategoryNameInput = document.getElementById("new-category-name-input");
+    const categoryManagerList = document.getElementById("category-manager-list");
+
+    const renameCatBackdrop = document.getElementById("rename-category-backdrop");
+    const renameCatForm = document.getElementById("rename-category-form");
+    const renameCatInput = document.getElementById("rename-cat-input");
+    const renameCatMerge = document.getElementById("rename-cat-merge");
+    const renameCatError = document.getElementById("rename-cat-error");
+
+    const showToast = createToaster(toastEl);
+
+    function showErrorBox(el, message) {
+      if (!message) {
+        el.textContent = "";
+        el.classList.remove("is-visible");
+        return;
+      }
+      el.textContent = message;
+      el.classList.add("is-visible");
+    }
+
+    async function loadPalettes(silent = false) {
+      try {
+        const data = await apiJson("/api/palettes");
+        applyServerData(data);
+      } catch (err) {
+        if (!silent) showToast(err.message);
+      }
+    }
+
+    function applyServerData(data) {
+      state.palettes = data.palettes || [];
+      state.categories = data.categories || [];
+      if (state.category !== "all" && !state.categories.includes(state.category)) {
+        state.category = "all";
+      }
+      renderCategoryChips();
+      renderCatalog();
+      if (categoryModalBackdrop.classList.contains("is-open")) {
+        renderCategoryManager();
+      }
+    }
+
+    async function copyText(value) {
+      try {
+        await navigator.clipboard.writeText(value);
+        showToast("Copied: " + value);
+      } catch {
+        showToast("Clipboard failed");
+      }
+    }
+
+    function downloadGpl(palettes, filename) {
+      const lines = ["GIMP Palette", "Name: " + filename.replace(".gpl", ""), "Columns: 5", "#"];
+      palettes.forEach((item) => {
+        TONE_DEFS.forEach(({ key, cssSuffix }) => {
+          const [r, g, b] = hexToRgb(item.foreground[key]);
+          lines.push(`${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${item.name}-${cssSuffix}`);
+        });
+        TONE_DEFS.forEach(({ key, cssSuffix }) => {
+          const [r, g, b] = hexToRgb(item.background[key]);
+          lines.push(`${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${item.name}-bg-${cssSuffix}`);
+        });
+      });
+
+      const blob = new Blob([lines.join("\n") + "\n"], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function buildCssBlock(item) {
+      const fgLines = TONE_DEFS.map(({ key, cssSuffix }) => `  --${item.name}-${cssSuffix}: ${item.foreground[key]};`);
+      const bgLines = TONE_DEFS.map(({ key, cssSuffix }) => `  --${item.name}-bg-${cssSuffix}: ${item.background[key]};`);
+      return [...fgLines, ...bgLines].join("\n");
+    }
+
+    function drawBlockPreview(canvas, palette) {
+      const ctx = canvas.getContext("2d");
+      const size = 4;
+      const fg = palette.foreground;
+      const bg = palette.background;
+
+      function put(x, y, hex) {
+        ctx.fillStyle = hex;
+        ctx.fillRect(x * size, y * size, size, size);
+      }
+
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          let color = bg.base;
+          if (y % 4 === 0 || (x + (y >= 8 ? 4 : 0)) % 8 === 0) color = bg.dark1;
+          if ((x === 2 && y === 2) || (x === 13 && y === 10)) color = bg.highlight;
+          if (x === 14 && y === 14) color = bg.dark2;
+          put(x, y, color);
+        }
+      }
+
+      for (let y = 3; y <= 12; y++) {
+        for (let x = 3; x <= 12; x++) {
+          const isCorner = (x === 3 || x === 12) && (y === 3 || y === 12);
+          if (isCorner) continue;
+
+          const isOuter = x === 3 || x === 12 || y === 3 || y === 12;
+          const isInnerCorner = (x === 4 || x === 11) && (y === 4 || y === 11);
+
+          if (isOuter) put(x, y, fg.dark3);
+          else if (isInnerCorner) put(x, y, fg.dark2);
+          else if (y === 4 || x === 4) put(x, y, fg.highlight);
+          else if (y === 11 || x === 11) put(x, y, fg.dark2);
+          else put(x, y, fg.base);
+        }
+      }
+
+      put(5, 5, fg.highlight);
+      put(6, 7, fg.dark1);
+      put(7, 7, fg.dark1);
+      put(9, 6, fg.dark1);
+      put(8, 9, fg.dark1);
+      put(10, 10, fg.dark2);
+    }
+
+    function createSwatchRow(rampData, prefixLabel, cssVarPrefix) {
+      const row = document.createElement("div");
+      row.className = "swatch-row";
+
+      TONE_DEFS.forEach(({ key, label, cssSuffix }) => {
+        const hex = rampData[key];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch";
+        btn.title = `Click: copy ${hex} | Shift+Click: copy var(--${cssVarPrefix}-${cssSuffix})`;
+
+        const box = document.createElement("div");
+        box.className = "swatch-color";
+        box.style.background = hex;
+
+        const meta = document.createElement("div");
+        meta.className = "swatch-meta";
+
+        const roleSpan = document.createElement("span");
+        roleSpan.className = "swatch-role";
+        roleSpan.textContent = prefixLabel ? `${prefixLabel} ${label}` : label;
+
+        const hexSpan = document.createElement("span");
+        hexSpan.className = "swatch-hex";
+        hexSpan.textContent = hex;
+
+        meta.append(roleSpan, hexSpan);
+        btn.append(box, meta);
+        btn.addEventListener("click", (event) => {
+          const text = event.shiftKey ? `var(--${cssVarPrefix}-${cssSuffix})` : hex;
+          copyText(text);
+        });
+        row.appendChild(btn);
+      });
+
+      return row;
+    }
+
+    function createCard(item) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const header = document.createElement("div");
+      header.className = "card-header";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "card-title-wrap";
+
+      const title = document.createElement("h2");
+      title.className = "card-title";
+      title.textContent = item.name;
+
+      const badges = document.createElement("div");
+      badges.className = "badge-row";
+
+      const catBadge = document.createElement("span");
+      catBadge.className = "badge";
+      catBadge.textContent = item.category;
+
+      const modeBadge = document.createElement("span");
+      modeBadge.className = "badge";
+      modeBadge.textContent = item.material;
+
+      const sourceBadge = document.createElement("button");
+      sourceBadge.type = "button";
+      sourceBadge.className = "badge badge-source";
+      sourceBadge.title = "Copy source hex";
+      const dot = document.createElement("span");
+      dot.className = "badge-dot";
+      dot.style.background = item.sourceHex;
+      sourceBadge.append(dot, document.createTextNode(item.sourceHex));
+      sourceBadge.addEventListener("click", () => copyText(item.sourceHex));
+
+      badges.append(catBadge, modeBadge, sourceBadge);
+      titleWrap.append(title, badges);
+
+      const actions = document.createElement("div");
+      actions.className = "card-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-sm";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", () => openColorModal(item));
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "btn btn-sm btn-danger";
+      deleteBtn.textContent = "Delete";
+      deleteBtn.addEventListener("click", () => openDeleteModal(item));
+
+      const copyCssBtn = document.createElement("button");
+      copyCssBtn.type = "button";
+      copyCssBtn.className = "btn btn-sm";
+      copyCssBtn.textContent = "CSS";
+      copyCssBtn.addEventListener("click", () => copyText(buildCssBlock(item)));
+
+      const gplBtn = document.createElement("button");
+      gplBtn.type = "button";
+      gplBtn.className = "btn btn-sm";
+      gplBtn.textContent = ".gpl";
+      gplBtn.addEventListener("click", () => downloadGpl([item], `${item.name}.gpl`));
+
+      if (state.editorUrl) {
+        const drawLink = document.createElement("a");
+        drawLink.className = "btn btn-sm";
+        const sep = state.editorUrl.includes("?") ? "&" : "?";
+        drawLink.href = `${state.editorUrl}${sep}palette=${encodeURIComponent(item.name)}`;
+        drawLink.target = "_blank";
+        drawLink.rel = "noopener";
+        drawLink.textContent = "Draw ↗";
+        actions.append(drawLink);
+      }
+      actions.append(editBtn, deleteBtn, copyCssBtn, gplBtn);
+      header.append(titleWrap, actions);
+
+      const body = document.createElement("div");
+      body.className = "card-body";
+
+      const stage = document.createElement("div");
+      stage.className = "preview-stage" + (state.stage === "checker" ? " is-checker" : "");
+      if (state.stage !== "checker") {
+        stage.style.background = STAGE_COLORS[state.stage];
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.className = "pixel-canvas";
+      canvas.width = 64;
+      canvas.height = 64;
+      drawBlockPreview(canvas, item);
+
+      const stageLabel = document.createElement("span");
+      stageLabel.className = "preview-label";
+      stageLabel.textContent = "FG / BG";
+      stage.append(canvas, stageLabel);
+
+      const ramps = document.createElement("div");
+      ramps.className = "ramps";
+
+      const fgGroup = document.createElement("div");
+      const fgTitle = document.createElement("div");
+      fgTitle.className = "ramp-label";
+      fgTitle.textContent = "Foreground";
+      fgGroup.append(fgTitle, createSwatchRow(item.foreground, "", item.name));
+
+      const bgGroup = document.createElement("div");
+      const bgTitle = document.createElement("div");
+      bgTitle.className = "ramp-label";
+      bgTitle.textContent = "Background";
+      bgGroup.append(bgTitle, createSwatchRow(item.background, "BG", `${item.name}-bg`));
+
+      ramps.append(fgGroup, bgGroup);
+      body.append(stage, ramps);
+      card.append(header, body);
+      return card;
+    }
+
+    function getFilteredPalettes() {
+      const q = state.query.trim().toLowerCase();
+      return state.palettes.filter((item) => {
+        if (state.mode !== "all" && item.material !== state.mode) return false;
+        if (state.category !== "all" && item.category !== state.category) return false;
+        if (!q) return true;
+
+        const hexList = [
+          item.sourceHex,
+          ...Object.values(item.foreground),
+          ...Object.values(item.background)
+        ].join(" ").toLowerCase();
+
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.material.toLowerCase().includes(q) ||
+          hexList.includes(q)
+        );
+      });
+    }
+
+    function renderCategoryChips() {
+      const counts = new Map();
+      state.categories.forEach((cat) => counts.set(cat, 0));
+      state.palettes.forEach((item) => counts.set(item.category, (counts.get(item.category) || 0) + 1));
+
+      categoryFiltersEl.innerHTML = "";
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = "chip" + (state.category === "all" ? " is-active" : "");
+      allBtn.textContent = `All (${state.palettes.length})`;
+      allBtn.addEventListener("click", () => {
+        state.category = "all";
+        renderCategoryChips();
+        renderCatalog();
+      });
+      categoryFiltersEl.appendChild(allBtn);
+
+      counts.forEach((count, cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (state.category === cat ? " is-active" : "");
+        btn.textContent = `${cat} (${count})`;
+        btn.addEventListener("click", () => {
+          state.category = cat;
+          renderCategoryChips();
+          renderCatalog();
+        });
+        categoryFiltersEl.appendChild(btn);
+      });
+    }
+
+    function renderCatalog() {
+      const filtered = getFilteredPalettes();
+      statsEl.textContent = `${filtered.length} / ${state.palettes.length} palette(s) · Click swatch to copy HEX (Shift+Click for CSS var)`;
+      catalogRoot.innerHTML = "";
+
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = state.palettes.length === 0
+          ? "No palettes yet. Click '+ New Color' to create your first ramp."
+          : "No palettes match the current filter.";
+        catalogRoot.appendChild(empty);
+        return;
+      }
+
+      const grouped = new Map();
+      filtered.forEach((item) => {
+        if (!grouped.has(item.category)) grouped.set(item.category, []);
+        grouped.get(item.category).push(item);
+      });
+
+      grouped.forEach((items, categoryName) => {
+        const section = document.createElement("section");
+        section.className = "category-section";
+
+        const heading = document.createElement("div");
+        heading.className = "category-heading";
+
+        const headingLabel = document.createElement("span");
+        headingLabel.textContent = categoryName;
+
+        const headingCount = document.createElement("span");
+        headingCount.className = "category-count";
+        headingCount.textContent = `(${items.length})`;
+
+        const renameBtn = document.createElement("button");
+        renameBtn.type = "button";
+        renameBtn.className = "btn btn-sm";
+        renameBtn.textContent = "Rename";
+        renameBtn.addEventListener("click", () => openRenameCategoryModal(categoryName));
+
+        const line = document.createElement("div");
+        line.className = "category-line";
+
+        heading.append(headingLabel, headingCount, renameBtn, line);
+
+        const grid = document.createElement("div");
+        grid.className = "palette-grid";
+        items.forEach((item) => grid.appendChild(createCard(item)));
+
+        section.append(heading, grid);
+        catalogRoot.appendChild(section);
+      });
+    }
+
+    function renderModalCategoryChips() {
+      const filterText = modalCatSearch.value.trim().toLowerCase();
+      modalCatChips.innerHTML = "";
+
+      const filtered = state.categories.filter((cat) =>
+        cat.toLowerCase().includes(filterText)
+      );
+
+      if (filtered.length === 0) {
+        const note = document.createElement("span");
+        note.className = "stats";
+        note.textContent = "No matching category; type a new one below.";
+        modalCatChips.appendChild(note);
+        return;
+      }
+
+      filtered.forEach((cat) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        const isSelected = !modalNewCatInput.value.trim() && state.modalCategory === cat;
+        chip.className = "chip" + (isSelected ? " is-active" : "");
+        chip.textContent = cat;
+        chip.addEventListener("click", () => {
+          modalNewCatInput.value = "";
+          state.modalCategory = cat;
+          renderModalCategoryChips();
+        });
+        modalCatChips.appendChild(chip);
+      });
+    }
+
+    function setModalHint(hint) {
+      state.modalHint = hint;
+      modalModeGroup.querySelectorAll(".chip").forEach((el) => {
+        el.classList.toggle("is-active", el.dataset.hint === hint);
+      });
+    }
+
+    function openColorModal(item = null) {
+      showErrorBox(colorFormError, "");
+      modalCatSearch.value = "";
+      modalNewCatInput.value = "";
+
+      if (item) {
+        state.editingName = item.name;
+        colorModalTitle.textContent = `Edit Color — ${item.name}`;
+        colorNameInput.value = item.name;
+        colorHexInput.value = item.sourceHex;
+        colorPickerInput.value = item.sourceHex;
+        setModalHint(item.materialHint || "auto");
+        state.modalCategory = item.category;
+      } else {
+        state.editingName = null;
+        colorModalTitle.textContent = "Add New Color";
+        colorNameInput.value = "";
+        colorHexInput.value = "#3BB143";
+        colorPickerInput.value = "#3BB143";
+        setModalHint("auto");
+        state.modalCategory = state.category !== "all"
+          ? state.category
+          : (state.categories[0] || "General");
+      }
+
+      renderModalCategoryChips();
+      colorModalBackdrop.classList.add("is-open");
+      colorNameInput.focus();
+    }
+
+    function openDeleteModal(item) {
+      state.deleteTargetName = item.name;
+      deleteModalMessage.textContent =
+        `Delete palette '--${item.name}' (${item.category})? This action cannot be undone.`;
+      deleteModalBackdrop.classList.add("is-open");
+    }
+
+    function openCategoryModal() {
+      showErrorBox(categoryFormError, "");
+      newCategoryNameInput.value = "";
+      renderCategoryManager();
+      categoryModalBackdrop.classList.add("is-open");
+    }
+
+    function renderCategoryManager() {
+      const counts = new Map();
+      state.categories.forEach((cat) => counts.set(cat, 0));
+      state.palettes.forEach((p) => counts.set(p.category, (counts.get(p.category) || 0) + 1));
+
+      categoryManagerList.innerHTML = "";
+      counts.forEach((count, cat) => {
+        const row = document.createElement("div");
+        row.className = "category-row";
+
+        const info = document.createElement("div");
+        info.className = "category-row-info";
+        const nameEl = document.createElement("span");
+        nameEl.className = "category-row-name";
+        nameEl.textContent = cat;
+        const countEl = document.createElement("span");
+        countEl.className = "badge";
+        countEl.textContent = `${count} color(s)`;
+        info.append(nameEl, countEl);
+
+        const actions = document.createElement("div");
+        actions.className = "category-row-actions";
+
+        const renameBtn = document.createElement("button");
+        renameBtn.type = "button";
+        renameBtn.className = "btn btn-sm";
+        renameBtn.textContent = "Rename / Merge";
+        renameBtn.addEventListener("click", () => openRenameCategoryModal(cat));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-sm btn-danger";
+        delBtn.textContent = "Delete";
+        delBtn.disabled = count > 0;
+        delBtn.title = count > 0 ? "Move or delete colors first" : "Delete empty category";
+        delBtn.addEventListener("click", async () => {
+          showErrorBox(categoryFormError, "");
+          try {
+            const data = await apiJson(`/api/categories/${encodeURIComponent(cat)}`, {
+              method: "DELETE"
+            });
+            applyServerData(data);
+            notifySync();
+            showToast(`Deleted category '${cat}'`);
+          } catch (err) {
+            showErrorBox(categoryFormError, err.message);
+          }
+        });
+
+        actions.append(renameBtn, delBtn);
+        row.append(info, actions);
+        categoryManagerList.appendChild(row);
+      });
+    }
+
+    function openRenameCategoryModal(categoryName) {
+      state.renameTargetCategory = categoryName;
+      showErrorBox(renameCatError, "");
+      renameCatInput.value = categoryName;
+      renameCatMerge.checked = false;
+      renameCatBackdrop.classList.add("is-open");
+      renameCatInput.focus();
+      renameCatInput.select();
+    }
+
+    function closeModal(name) {
+      const map = {
+        color: colorModalBackdrop,
+        delete: deleteModalBackdrop,
+        category: categoryModalBackdrop,
+        renameCategory: renameCatBackdrop
+      };
+      if (map[name]) map[name].classList.remove("is-open");
+    }
+
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+
+    [colorModalBackdrop, deleteModalBackdrop, categoryModalBackdrop, renameCatBackdrop].forEach((el) => {
+      el.addEventListener("click", (event) => {
+        if (event.target === el) el.classList.remove("is-open");
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      [renameCatBackdrop, deleteModalBackdrop, colorModalBackdrop, categoryModalBackdrop].forEach((el) => {
+        el.classList.remove("is-open");
+      });
+    });
+
+    colorPickerInput.addEventListener("input", () => {
+      colorHexInput.value = colorPickerInput.value.toUpperCase();
+    });
+
+    colorHexInput.addEventListener("input", () => {
+      const normalized = normalizeHex6(colorHexInput.value);
+      if (normalized) {
+        colorPickerInput.value = normalized;
+      }
+    });
+
+    modalModeGroup.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-hint]");
+      if (chip) setModalHint(chip.dataset.hint);
+    });
+
+    modalCatSearch.addEventListener("input", renderModalCategoryChips);
+    modalNewCatInput.addEventListener("input", renderModalCategoryChips);
+
+    colorForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      showErrorBox(colorFormError, "");
+
+      const targetCategory = modalNewCatInput.value.trim() || state.modalCategory;
+      if (!targetCategory) {
+        showErrorBox(colorFormError, "Select or enter a category.");
+        return;
+      }
+
+      const payload = {
+        name: colorNameInput.value.trim(),
+        hex: colorHexInput.value.trim(),
+        material: state.modalHint,
+        category: targetCategory
+      };
+
+      try {
+        const isEdit = Boolean(state.editingName);
+        const url = isEdit
+          ? `/api/palettes/${encodeURIComponent(state.editingName)}`
+          : "/api/palettes";
+        const data = await apiJson(url, {
+          method: isEdit ? "PUT" : "POST",
+          body: JSON.stringify(payload)
+        });
+        applyServerData(data);
+        notifySync();
+        closeModal("color");
+        showToast(isEdit ? `Updated '--${payload.name}'` : `Added '--${payload.name}'`);
+      } catch (err) {
+        showErrorBox(colorFormError, err.message);
+      }
+    });
+
+    confirmDeleteBtn.addEventListener("click", async () => {
+      if (!state.deleteTargetName) return;
+      try {
+        const data = await apiJson(
+          `/api/palettes/${encodeURIComponent(state.deleteTargetName)}`,
+          { method: "DELETE" }
+        );
+        applyServerData(data);
+        notifySync();
+        showToast(`Deleted '--${state.deleteTargetName}'`);
+        closeModal("delete");
+      } catch (err) {
+        showToast(err.message);
+        closeModal("delete");
+      }
+    });
+
+    createCategoryForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      showErrorBox(categoryFormError, "");
+      const name = newCategoryNameInput.value.trim();
+      if (!name) return;
+
+      try {
+        const data = await apiJson("/api/categories", {
+          method: "POST",
+          body: JSON.stringify({ name })
+        });
+        newCategoryNameInput.value = "";
+        applyServerData(data);
+        notifySync();
+        showToast(`Added category '${name}'`);
+      } catch (err) {
+        showErrorBox(categoryFormError, err.message);
+      }
+    });
+
+    renameCatForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      showErrorBox(renameCatError, "");
+      try {
+        const data = await apiJson("/api/categories/rename", {
+          method: "PUT",
+          body: JSON.stringify({
+            oldName: state.renameTargetCategory,
+            newName: renameCatInput.value.trim(),
+            merge: renameCatMerge.checked
+          })
+        });
+        applyServerData(data);
+        notifySync();
+        closeModal("renameCategory");
+        showToast(`Category updated`);
+      } catch (err) {
+        showErrorBox(renameCatError, err.message);
+      }
+    });
+
+    document.getElementById("add-color-btn").addEventListener("click", () => openColorModal(null));
+    document.getElementById("manage-categories-btn").addEventListener("click", openCategoryModal);
+
+    searchInput.addEventListener("input", (event) => {
+      state.query = event.target.value;
+      renderCatalog();
+    });
+
+    searchInput.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        searchInput.value = "";
+        state.query = "";
+        renderCatalog();
+      }
+    });
+
+    modeFiltersEl.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-mode]");
+      if (!btn) return;
+      state.mode = btn.dataset.mode;
+      modeFiltersEl.querySelectorAll(".chip").forEach((el) => el.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      renderCatalog();
+    });
+
+    stageSwitcherEl.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-stage]");
+      if (!btn) return;
+      state.stage = btn.dataset.stage;
+      stageSwitcherEl.querySelectorAll(".chip").forEach((el) => el.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      renderCatalog();
+    });
+
+    exportAllBtn.addEventListener("click", () => {
+      const filtered = getFilteredPalettes();
+      if (filtered.length === 0) {
+        showToast("No palettes to export");
+        return;
+      }
+      downloadGpl(filtered, "palettes.gpl");
+    });
+
+    const { notifySync } = initTabLifecycle({
+      onSync: () => loadPalettes(true),
+    });
+
+    apiJson("/api/config")
+      .then((cfg) => {
+        state.editorUrl = cfg.editorUrl || "";
+        const editorLink = document.getElementById("open-editor-link");
+        if (editorLink && state.editorUrl) {
+          editorLink.href = state.editorUrl;
+          editorLink.style.display = "";
+        }
+        if (state.palettes.length > 0) renderCatalog();
+      })
+      .catch(() => { });
+
+    loadPalettes();
+  </script>
+</body>
+
+</html>
