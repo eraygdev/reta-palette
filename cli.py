@@ -23,7 +23,7 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Listen port")
     parser.add_argument(
         "--palettes",
-        default=os.environ.get("RETA_PALETTES_FILE", str(DEFAULT_PALETTES_FILE)),
+        default=os.environ.get("RETA_PALETTES_FILE") or str(DEFAULT_PALETTES_FILE),
         help="Path to palettes.json store",
     )
     parser.add_argument(
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     exp_p = sub.add_parser("export", help="Export palettes.json to CSS or .gpl")
     exp_p.add_argument(
         "--palettes",
-        default=os.environ.get("RETA_PALETTES_FILE", str(DEFAULT_PALETTES_FILE)),
+        default=os.environ.get("RETA_PALETTES_FILE") or str(DEFAULT_PALETTES_FILE),
         help="Path to palettes.json store",
     )
     exp_p.add_argument("--gpl", action="store_true", help="Export as .gpl instead of CSS")

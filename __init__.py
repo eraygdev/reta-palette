@@ -4,6 +4,7 @@ from reta_palette.constants import (
     DEFAULT_CATEGORY,
     MATERIAL_NATURAL,
     MATERIAL_VIBRANT,
+    MAX_CATEGORY_LEN,
     STORE_VERSION,
     TONE_DEFS,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "GeneratedPalette",
     "MATERIAL_NATURAL",
     "MATERIAL_VIBRANT",
+    "MAX_CATEGORY_LEN",
     "NotFoundError",
     "OklchColor",
     "PaletteMutation",
