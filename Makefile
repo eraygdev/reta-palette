@@ -70,26 +70,35 @@ PALETTES ?= palettes.json
 HOST ?= 127.0.0.1
 PORT ?= 8766
 EDITOR_URL ?=
+VENV ?= .venv
+PYTHON := $(if $(VIRTUAL_ENV),python3,$(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3))
 
 .PHONY: install sync-theme catalog serve export-css export-gpl test check clean
 
 sync-theme:  ## Sync ../reta-ui-theme.css into bundled defaults if present
 	@python3 -c 'import shutil; from pathlib import Path; src = Path("../reta-ui-theme.css"); dst = Path("src/reta_palette/static/css/theme.css"); src.is_file() and shutil.copyfile(src, dst)'
 
-install: sync-theme  ## Install package in editable mode
-	python3 -m pip install -e .
+install: sync-theme  ## Install package in editable mode (.venv if not in virtualenv)
+	@if [ -z "$$VIRTUAL_ENV" ] && [ ! -x "$(VENV)/bin/python" ]; then \
+		python3 -m venv "$(VENV)"; \
+	fi
+	@if [ -n "$$VIRTUAL_ENV" ]; then \
+		python3 -m pip install -e .; \
+	else \
+		"$(VENV)/bin/python" -m pip install -e .; \
+	fi
 
 catalog:  ## Start palette catalog and open browser
-	PYTHONPATH=src python3 -m reta_palette.cli serve --host $(HOST) --port $(PORT) --palettes $(PALETTES) $(if $(EDITOR_URL),--editor-url $(EDITOR_URL),)
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli serve --host $(HOST) --port $(PORT) --palettes $(PALETTES) $(if $(EDITOR_URL),--editor-url $(EDITOR_URL),)
 
 serve:  ## Start palette catalog without opening browser
-	PYTHONPATH=src python3 -m reta_palette.cli serve --host $(HOST) --port $(PORT) --palettes $(PALETTES) --no-browser $(if $(EDITOR_URL),--editor-url $(EDITOR_URL),)
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli serve --host $(HOST) --port $(PORT) --palettes $(PALETTES) --no-browser $(if $(EDITOR_URL),--editor-url $(EDITOR_URL),)
 
 export-css:  ## Export palettes.json to stdout as CSS variables
-	PYTHONPATH=src python3 -m reta_palette.cli export --palettes $(PALETTES)
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes $(PALETTES)
 
 export-gpl:  ## Export palettes.json to stdout as GIMP Palette (.gpl)
-	PYTHONPATH=src python3 -m reta_palette.cli export --palettes $(PALETTES) --gpl
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes $(PALETTES) --gpl
 
 test:  ## Run test suite
 	$(TEST_CMD)
