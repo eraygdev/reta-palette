@@ -15,20 +15,37 @@ from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from reta_palette.constants import (
     APP_ID,
     AUTO_SHUTDOWN_GRACE_SEC,
     BROWSER_LAUNCH_DELAY_SEC,
+    CATALOG_HTML_ROUTES,
     CLIENT_STALE_TIMEOUT_SEC,
     DEFAULT_HOST,
     DEFAULT_PORT,
+    EXPORT_CSS_FILENAME,
+    EXPORT_GPL_FILENAME,
     HEALTH_TIMEOUT_SEC,
     MAX_BODY_BYTES,
+    ROUTE_BYE,
+    ROUTE_CATEGORIES,
+    ROUTE_CATEGORIES_ITEM,
+    ROUTE_CATEGORIES_RENAME,
+    ROUTE_CONFIG,
+    ROUTE_EXPORT_CSS,
+    ROUTE_EXPORT_GPL,
+    ROUTE_HEALTH,
+    ROUTE_HEARTBEAT,
+    ROUTE_PALETTES,
+    ROUTE_PALETTES_ITEM,
+    ROUTE_THEME_CSS,
+    STATIC_URL_PREFIX,
     WATCHDOG_POLL_SEC,
     get_client_config,
+    resolve_theme_file,
 )
 from reta_palette.store import (
     CategoryRename,
@@ -46,6 +63,9 @@ STATIC_MIME_TYPES = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
 }
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
+WILDCARD_BIND_HOSTS = ("0.0.0.0", "::", "")
 
 BROWSER_CANDIDATES = (
     "chromium",
@@ -71,7 +91,7 @@ def _open_in_browser(url: str) -> None:
 
 def is_server_running(host: str, port: int) -> bool:
     """Check if a reta-palette server is listening on host:port."""
-    health_url = f"http://{host}:{port}/api/health"
+    health_url = f"http://{host}:{port}{ROUTE_HEALTH}"
     try:
         with urllib.request.urlopen(health_url, timeout=HEALTH_TIMEOUT_SEC) as resp:
             if resp.status != HTTPStatus.OK:
@@ -96,9 +116,11 @@ class PaletteCatalogServer(ThreadingHTTPServer):
         clock: Callable[[], float] = time.monotonic,
         editor_url: str = "",
         keep_alive: bool = False,
+        theme_file: Path | None = None,
     ) -> None:
         self.store = store
         self.editor_url = editor_url
+        self.theme_file = resolve_theme_file(theme_file)
         self._keep_alive = keep_alive
         self._clock = clock
         self._clients_lock = threading.Lock()
@@ -204,8 +226,35 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             return
         self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_bytes)
 
+    def _send_theme_css(self) -> None:
+        theme_path = self.server.theme_file
+        if not theme_path.is_file():
+            self._send_error_json(HTTPStatus.NOT_FOUND, f"Theme file not found: {theme_path}")
+            return
+        try:
+            self._send_bytes(HTTPStatus.OK, STATIC_MIME_TYPES[".css"], theme_path.read_bytes())
+        except OSError as err:
+            self._send_error_json(
+                HTTPStatus.INTERNAL_SERVER_ERROR, f"Failed reading theme file: {err}"
+            )
+
+    def _send_theme_css(self) -> None:
+        theme_path = self.server.theme_file
+        if theme_path is None:
+            self._send_static(ROUTE_THEME_CSS)
+            return
+        if not theme_path.is_file():
+            self._send_error_json(HTTPStatus.NOT_FOUND, f"Theme file not found: {theme_path}")
+            return
+        try:
+            self._send_bytes(HTTPStatus.OK, STATIC_MIME_TYPES[".css"], theme_path.read_bytes())
+        except OSError as err:
+            self._send_error_json(
+                HTTPStatus.INTERNAL_SERVER_ERROR, f"Failed reading theme file: {err}"
+            )
+
     def _send_static(self, url_path: str) -> None:
-        raw_rel = urllib.parse.unquote(url_path.removeprefix("/static/")).lstrip("/")
+        raw_rel = urllib.parse.unquote(url_path.removeprefix(STATIC_URL_PREFIX)).lstrip("/")
         if not raw_rel or "\\" in raw_rel:
             self._send_error_json(HTTPStatus.NOT_FOUND, "Static file not found.")
             return
@@ -235,9 +284,9 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
 
     def _is_allowed_netloc(self, netloc: str) -> bool:
         port = self.server.server_port
-        allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        allowed_hosts = {f"{host}:{port}" for host in LOOPBACK_HOSTS}
         bind_host = self.server.server_address[0]
-        if bind_host and bind_host not in ("0.0.0.0", "::", ""):
+        if bind_host and bind_host not in WILDCARD_BIND_HOSTS:
             allowed_hosts.add(f"{bind_host}:{port}")
         return netloc.lower() in allowed_hosts
 
@@ -338,9 +387,9 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             return
         self._send_bytes(
             HTTPStatus.OK,
-            "text/css; charset=utf-8",
+            STATIC_MIME_TYPES[".css"],
             css_text.encode("utf-8"),
-            {"Content-Disposition": 'attachment; filename="palette.css"'},
+            {"Content-Disposition": f'attachment; filename="{EXPORT_CSS_FILENAME}"'},
         )
 
     def _handle_export_gpl(self) -> None:
@@ -353,7 +402,7 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             HTTPStatus.OK,
             "text/plain; charset=utf-8",
             gpl_text.encode("utf-8"),
-            {"Content-Disposition": 'attachment; filename="palettes.gpl"'},
+            {"Content-Disposition": f'attachment; filename="{EXPORT_GPL_FILENAME}"'},
         )
 
     def do_GET(self) -> None:
@@ -363,25 +412,28 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             return
 
         path = urllib.parse.urlparse(self.path).path
-        if path in ("/", "/palette", "/palette.html"):
+        if path in CATALOG_HTML_ROUTES:
             self._send_catalog_html()
             return
-        if path.startswith("/static/"):
+        if path == ROUTE_THEME_CSS:
+            self._send_theme_css()
+            return
+        if path.startswith(STATIC_URL_PREFIX):
             self._send_static(path)
             return
-        if path == "/api/health":
+        if path == ROUTE_HEALTH:
             self._send_json(HTTPStatus.OK, {"ok": True, "app": APP_ID})
             return
-        if path == "/api/config":
+        if path == ROUTE_CONFIG:
             self._send_json(HTTPStatus.OK, get_client_config(self.server.editor_url))
             return
-        if path == "/api/palettes":
+        if path == ROUTE_PALETTES:
             self._handle_store_call(self.server.store.list_palettes)
             return
-        if path == "/api/export/css":
+        if path == ROUTE_EXPORT_CSS:
             self._handle_export_css()
             return
-        if path == "/api/export/gpl":
+        if path == ROUTE_EXPORT_GPL:
             self._handle_export_gpl()
             return
 
@@ -394,7 +446,7 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        if path == "/api/heartbeat":
+        if path == ROUTE_HEARTBEAT:
 
             def _hb() -> dict[str, Any]:
                 body = self._read_json_body()
@@ -403,17 +455,17 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
 
             self._handle_store_call(_hb)
             return
-        if path == "/api/bye":
+        if path == ROUTE_BYE:
             params = urllib.parse.parse_qs(parsed.query)
             self.server.record_bye(params.get("id", [""])[0].strip())
             self._send_json(HTTPStatus.OK, {"ok": True})
             return
-        if path == "/api/palettes":
+        if path == ROUTE_PALETTES:
             self._handle_store_call(
                 lambda: self.server.store.create_palette(self._parse_palette_mutation())
             )
             return
-        if path == "/api/categories":
+        if path == ROUTE_CATEGORIES:
             self._handle_store_call(
                 lambda: self.server.store.create_category(
                     str(self._read_json_body().get("name", ""))
@@ -428,7 +480,7 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             return
 
         path = urllib.parse.urlparse(self.path).path
-        if path == "/api/categories/rename":
+        if path == ROUTE_CATEGORIES_RENAME:
 
             def _rename() -> dict[str, Any]:
                 body = self._read_json_body()
@@ -443,8 +495,8 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             self._handle_store_call(_rename)
             return
 
-        if path.startswith("/api/palettes/"):
-            target_name = self._extract_path_target(path, "/api/palettes/", "palette")
+        if path.startswith(ROUTE_PALETTES_ITEM):
+            target_name = self._extract_path_target(path, ROUTE_PALETTES_ITEM, "palette")
             if not target_name:
                 return
             self._handle_store_call(
@@ -461,15 +513,15 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             return
 
         path = urllib.parse.urlparse(self.path).path
-        if path.startswith("/api/palettes/"):
-            target_name = self._extract_path_target(path, "/api/palettes/", "palette")
+        if path.startswith(ROUTE_PALETTES_ITEM):
+            target_name = self._extract_path_target(path, ROUTE_PALETTES_ITEM, "palette")
             if not target_name:
                 return
             self._handle_store_call(lambda: self.server.store.delete_palette(target_name))
             return
 
-        if path.startswith("/api/categories/"):
-            cat_name = self._extract_path_target(path, "/api/categories/", "category")
+        if path.startswith(ROUTE_CATEGORIES_ITEM):
+            cat_name = self._extract_path_target(path, ROUTE_CATEGORIES_ITEM, "category")
             if not cat_name:
                 return
             self._handle_store_call(lambda: self.server.store.delete_category(cat_name))
@@ -513,6 +565,7 @@ def serve_catalog(
     no_browser: bool = False,
     editor_url: str = "",
     keep_alive: bool = False,
+    theme_file: Path | None = None,
 ) -> int:
     """Start local palette catalog server or open tab on existing instance."""
     target_url = f"http://{host}:{port}/"
@@ -529,6 +582,7 @@ def serve_catalog(
             store,
             editor_url=editor_url,
             keep_alive=keep_alive,
+            theme_file=theme_file,
         )
     except OSError as err:
         print(f"Error: Cannot bind to {host}:{port}: {err}", file=sys.stderr)

@@ -7,6 +7,10 @@ from typing import Any
 
 from reta_palette.constants import (
     DEFAULT_CATEGORY,
+    DEFAULT_GPL_NAME,
+    DEFAULT_MATERIAL_HINT,
+    GPL_COLUMNS,
+    GPL_HEADER,
     MATERIAL_NATURAL,
     MATERIAL_VIBRANT,
     TONE_DEFS,
@@ -15,7 +19,10 @@ from reta_palette.constants import (
 HEX_PATTERN = re.compile(r"^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 HUE_CIRCLE = 360.0
+HALF_HUE_CIRCLE = HUE_CIRCLE * 0.5
 GAMUT_SEARCH_STEPS = 14
+GAMUT_EPSILON = 1e-6
+RGB_MAX = 255.0
 
 AUTO_NATURAL_CHROMA_LIMIT = 0.115
 ACHROMATIC_CHROMA_LIMIT = 0.015
@@ -173,9 +180,9 @@ def validate_hex_color(hex_code: str) -> str:
 
 def _hex_to_oklch(hex_code: str) -> OklchColor:
     raw = validate_hex_color(hex_code).lstrip("#")
-    red = _srgb_to_linear(int(raw[0:2], 16) / 255.0)
-    green = _srgb_to_linear(int(raw[2:4], 16) / 255.0)
-    blue = _srgb_to_linear(int(raw[4:6], 16) / 255.0)
+    red = _srgb_to_linear(int(raw[0:2], 16) / RGB_MAX)
+    green = _srgb_to_linear(int(raw[2:4], 16) / RGB_MAX)
+    blue = _srgb_to_linear(int(raw[4:6], 16) / RGB_MAX)
 
     lms_l = _cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
     lms_m = _cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
@@ -212,10 +219,12 @@ def _oklch_to_hex(color: OklchColor) -> str:
 
     rgb = _oklch_to_linear_rgb(light, target_chroma, hue)
     r, g, b = rgb
-    if (
-        not (-1e-6 <= r <= 1.0 + 1e-6 and -1e-6 <= g <= 1.0 + 1e-6 and -1e-6 <= b <= 1.0 + 1e-6)
-        and target_chroma > 0.0
-    ):
+    in_gamut = (
+        -GAMUT_EPSILON <= r <= 1.0 + GAMUT_EPSILON
+        and -GAMUT_EPSILON <= g <= 1.0 + GAMUT_EPSILON
+        and -GAMUT_EPSILON <= b <= 1.0 + GAMUT_EPSILON
+    )
+    if not in_gamut and target_chroma > 0.0:
         # Preserve perceptual lightness and hue inside sRGB gamut
         rad = math.radians(hue)
         cos_h = math.cos(rad)
@@ -233,24 +242,24 @@ def _oklch_to_hex(color: OklchColor) -> str:
             cg = -1.2684380046 * lms_l + 2.6097574011 * lms_m - 0.3413193965 * lms_s
             cb = -0.0041960863 * lms_l - 0.7034186147 * lms_m + 1.7076147010 * lms_s
             if (
-                -1e-6 <= cr <= 1.0 + 1e-6
-                and -1e-6 <= cg <= 1.0 + 1e-6
-                and -1e-6 <= cb <= 1.0 + 1e-6
+                -GAMUT_EPSILON <= cr <= 1.0 + GAMUT_EPSILON
+                and -GAMUT_EPSILON <= cg <= 1.0 + GAMUT_EPSILON
+                and -GAMUT_EPSILON <= cb <= 1.0 + GAMUT_EPSILON
             ):
                 low = mid
                 rgb = (cr, cg, cb)
             else:
                 high = mid
 
-    r_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[0], 0.0, 1.0)) * 255.0), 0, 255))
-    g_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[1], 0.0, 1.0)) * 255.0), 0, 255))
-    b_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[2], 0.0, 1.0)) * 255.0), 0, 255))
+    r_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[0], 0.0, 1.0)) * RGB_MAX), 0, RGB_MAX))
+    g_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[1], 0.0, 1.0)) * RGB_MAX), 0, RGB_MAX))
+    b_int = int(_clamp(round(_linear_to_srgb(_clamp(rgb[2], 0.0, 1.0)) * RGB_MAX), 0, RGB_MAX))
     return f"#{r_int:02X}{g_int:02X}{b_int:02X}"
 
 
 def _shift_hue_toward(hue: float, target: float, step: float) -> float:
     norm = hue % HUE_CIRCLE
-    diff = ((target - norm + 180.0) % HUE_CIRCLE) - 180.0
+    diff = ((target - norm + HALF_HUE_CIRCLE) % HUE_CIRCLE) - HALF_HUE_CIRCLE
     if abs(diff) <= step:
         return target % HUE_CIRCLE
     return (norm + math.copysign(step, diff)) % HUE_CIRCLE
@@ -451,12 +460,15 @@ def format_palette_css(palettes: list[GeneratedPalette]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def format_palette_gpl(palettes: list[GeneratedPalette], palette_name: str = "palettes") -> str:
+def format_palette_gpl(
+    palettes: list[GeneratedPalette],
+    palette_name: str = DEFAULT_GPL_NAME,
+) -> str:
     """Render generated ramps as GIMP Palette (.gpl)."""
     if not palettes:
         raise ValueError("Cannot format an empty palette list.")
 
-    lines = ["GIMP Palette", f"Name: {palette_name}", "Columns: 5", "#"]
+    lines = [GPL_HEADER, f"Name: {palette_name}", f"Columns: {GPL_COLUMNS}", "#"]
     for palette in palettes:
         for ramp, prefix in ((palette.foreground, ""), (palette.background, "-bg")):
             for tone in TONE_DEFS:
@@ -474,7 +486,11 @@ def _ramp_to_dict(ramp: PaletteRamp) -> dict[str, str]:
 
 def palette_to_dict(palette: GeneratedPalette, material_hint: str | None = None) -> dict[str, Any]:
     """Serialize generated palette to dictionary."""
-    hint = material_hint if material_hint in (MATERIAL_NATURAL, MATERIAL_VIBRANT) else "auto"
+    hint = (
+        material_hint
+        if material_hint in (MATERIAL_NATURAL, MATERIAL_VIBRANT)
+        else DEFAULT_MATERIAL_HINT
+    )
     return {
         "name": palette.name,
         "sourceHex": palette.source_hex,

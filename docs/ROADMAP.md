@@ -20,7 +20,7 @@
 - [x] Local multi-threaded HTTP catalog server with single-instance detection and browser auto-launch (`src/reta_palette/server.py`)
 - [x] Tab heartbeat/bye tracking with grace-period watchdog auto-shutdown, `--keep-alive` opt-out, and `SIGTERM`/`SIGTSTP` handling (`src/reta_palette/server.py`, `src/reta_palette/constants.py`)
 - [x] REST endpoints for health, client configuration, palette CRUD, category management, and CSS/GPL downloads (`src/reta_palette/server.py`)
-- [x] Static asset and catalog HTML serving with MIME allowlist and path traversal guards (`src/reta_palette/server.py`)
+- [x] Static asset, shared external theme CSS (`reta-ui-theme.css` / `RETA_THEME_FILE`) with bundled build-synced fallback, and catalog HTML serving with MIME allowlist and path traversal guards (`src/reta_palette/server.py`, `src/reta_palette/constants.py`, `setup.py`)
 - [x] Request security guards enforcing allowed `Host`, same-origin `Origin`/`Referer`, JSON `Content-Type`, and 2 MB body limit (`src/reta_palette/server.py`, `src/reta_palette/constants.py`)
 
 ## Web Catalog UI
@@ -28,7 +28,8 @@
 - [x] 64x64 pixel-art FG/BG preview canvas renderer and interactive swatches with click-to-copy HEX and Shift+Click-to-copy CSS variable (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/js/core.js`)
 - [x] Modals for adding/editing palettes, confirming deletions, and managing/renaming/merging categories (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/css/common.css`)
 - [x] Client-side `.gpl` downloads, CSS snippet copy, server export links, and optional external pixel editor links (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/js/core.js`)
-- [x] Cross-tab state sync via `BroadcastChannel` and `localStorage`, tab lifecycle beacons, and toast notifications (`src/reta_palette/static/js/core.js`, `src/reta_palette/templates/catalog.html`)
+- [x] Cross-tab state sync via `BroadcastChannel` and `localStorage`, server-driven client config (`/api/config`), tab lifecycle beacons, and toast notifications (`src/reta_palette/static/js/core.js`, `src/reta_palette/templates/catalog.html`)
+- [x] External shared UI theme CSS tokens (`--PALETTE_*`) decoupled from palette data (`~/Masaüstü/reta-studio/reta-ui-theme.css`, `src/reta_palette/static/css/common.css`)
 
 ## CLI, Packaging & Test Suite
 - [x] `reta-palette` CLI with `serve` (default, `--host`, `--port`, `--palettes`, `--editor-url`, `--no-browser`, `--keep-alive`), `generate` (`--css`, `--gpl`, `--json`, or stdout), and `export` (`--palettes`, `--gpl`, `-o`/`--out`) subcommands plus `RETA_PALETTES_FILE` and `RETA_EDITOR_URL` support (`src/reta_palette/cli.py`, `pyproject.toml`)

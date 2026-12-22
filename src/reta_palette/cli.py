@@ -6,7 +6,15 @@ import os
 import sys
 from pathlib import Path
 
-from reta_palette.constants import DEFAULT_HOST, DEFAULT_PALETTES_FILE, DEFAULT_PORT
+from reta_palette.constants import (
+    DEFAULT_HOST,
+    DEFAULT_PALETTES_FILE,
+    DEFAULT_PORT,
+    ENV_EDITOR_URL,
+    ENV_PALETTES_FILE,
+    ENV_THEME_FILE,
+    resolve_theme_file,
+)
 from reta_palette.generator import (
     format_palette_css,
     format_palette_gpl,
@@ -23,12 +31,17 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Listen port")
     parser.add_argument(
         "--palettes",
-        default=os.environ.get("RETA_PALETTES_FILE") or str(DEFAULT_PALETTES_FILE),
+        default=os.environ.get(ENV_PALETTES_FILE) or str(DEFAULT_PALETTES_FILE),
         help="Path to palettes.json store",
     )
     parser.add_argument(
+        "--theme",
+        default=os.environ.get(ENV_THEME_FILE, ""),
+        help="Path to shared reta-ui-theme.css file",
+    )
+    parser.add_argument(
         "--editor-url",
-        default=os.environ.get("RETA_EDITOR_URL", ""),
+        default=os.environ.get(ENV_EDITOR_URL, ""),
         help="Optional pixel editor URL for Draw links",
     )
     parser.add_argument(
@@ -110,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     exp_p = sub.add_parser("export", help="Export palettes.json to CSS or .gpl")
     exp_p.add_argument(
         "--palettes",
-        default=os.environ.get("RETA_PALETTES_FILE") or str(DEFAULT_PALETTES_FILE),
+        default=os.environ.get(ENV_PALETTES_FILE) or str(DEFAULT_PALETTES_FILE),
         help="Path to palettes.json store",
     )
     exp_p.add_argument("--gpl", action="store_true", help="Export as .gpl instead of CSS")
@@ -133,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         no_browser=args.no_browser,
         editor_url=args.editor_url,
         keep_alive=args.keep_alive,
+        theme_file=resolve_theme_file(args.theme),
     )
 
 

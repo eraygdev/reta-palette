@@ -71,9 +71,12 @@ HOST ?= 127.0.0.1
 PORT ?= 8766
 EDITOR_URL ?=
 
-.PHONY: install catalog serve export-css export-gpl test check clean
+.PHONY: install sync-theme catalog serve export-css export-gpl test check clean
 
-install:  ## Install package in editable mode
+sync-theme:  ## Sync ../reta-ui-theme.css into bundled defaults if present
+	@python3 -c 'import shutil; from pathlib import Path; src = Path("../reta-ui-theme.css"); dst = Path("src/reta_palette/static/css/theme.css"); src.is_file() and shutil.copyfile(src, dst)'
+
+install: sync-theme  ## Install package in editable mode
 	python3 -m pip install -e .
 
 catalog:  ## Start palette catalog and open browser

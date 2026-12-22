@@ -1,12 +1,6 @@
-export const TONE_DEFS = [
-  { key: "highlight", label: "HL", cssSuffix: "highlight" },
-  { key: "base", label: "BASE", cssSuffix: "base" },
-  { key: "dark1", label: "D1", cssSuffix: "dark-1" },
-  { key: "dark2", label: "D2", cssSuffix: "dark-2" },
-  { key: "dark3", label: "D3", cssSuffix: "dark-3" },
-];
-
 const HEX6_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const DEFAULT_TOAST_MS = 1800;
+const DEFAULT_HEARTBEAT_MS = 2000;
 
 export function normalizeHex6(raw) {
   if (typeof raw !== "string") return "";
@@ -33,7 +27,7 @@ export async function apiJson(url, options = {}) {
   return data;
 }
 
-export function createToaster(toastEl, defaultMs = 1800) {
+export function createToaster(toastEl, defaultMs = DEFAULT_TOAST_MS) {
   let timer = null;
   return (message, durationMs = defaultMs) => {
     toastEl.textContent = message;
@@ -48,16 +42,16 @@ export function createToaster(toastEl, defaultMs = 1800) {
 
 export function initTabLifecycle({
   onSync = null,
-  heartbeatMs = 2000,
-  syncChannelName = "reta-palette-sync",
-  syncStorageKey = "reta-palette-last-sync",
+  heartbeatMs = DEFAULT_HEARTBEAT_MS,
+  syncChannelName = "",
+  syncStorageKey = "",
 } = {}) {
   const clientId =
     typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
       : `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const syncChannel =
-    typeof BroadcastChannel !== "undefined"
+    syncChannelName && typeof BroadcastChannel !== "undefined"
       ? new BroadcastChannel(syncChannelName)
       : null;
   let byeSent = false;
@@ -92,9 +86,11 @@ export function initTabLifecycle({
   function notifySync() {
     const payload = { type: "palettes-updated", ts: Date.now() };
     if (syncChannel) syncChannel.postMessage(payload);
-    try {
-      localStorage.setItem(syncStorageKey, String(payload.ts));
-    } catch {}
+    if (syncStorageKey) {
+      try {
+        localStorage.setItem(syncStorageKey, String(payload.ts));
+      } catch {}
+    }
   }
 
   sendHeartbeat();
@@ -108,7 +104,7 @@ export function initTabLifecycle({
   if (syncChannel && onSync) {
     syncChannel.addEventListener("message", () => onSync());
   }
-  if (onSync) {
+  if (onSync && syncStorageKey) {
     window.addEventListener("storage", (event) => {
       if (event.key === syncStorageKey) onSync();
     });

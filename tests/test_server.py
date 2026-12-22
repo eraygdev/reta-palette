@@ -32,12 +32,15 @@ class CatalogServerTestCase(unittest.TestCase):
                 legacy_css_file=root / "my-colors.css",
             )
         )
+        self.theme_file = root / "reta-ui-theme.css"
+        self.theme_file.write_text(":root {\n  --PALETTE_BG: #111318;\n}\n", encoding="utf-8")
         self.clock = FakeClock()
         self.httpd = PaletteCatalogServer(
             ("127.0.0.1", 0),
             self.store,
             clock=self.clock,
             editor_url="http://127.0.0.1:8765/editor",
+            theme_file=self.theme_file,
         )
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -96,15 +99,21 @@ class CatalogServerTestCase(unittest.TestCase):
             ("/palette", "text/html"),
             ("/static/js/core.js", "application/javascript"),
             ("/static/css/common.css", "text/css"),
+            ("/static/css/theme.css", "text/css"),
         ):
             with self.subTest(route=route):
                 with urllib.request.urlopen(f"{self.base_url}{route}", timeout=2) as resp:
                     self.assertEqual(resp.status, 200)
                     self.assertIn(expected_mime, resp.headers.get("Content-Type", ""))
 
+        self.theme_file.unlink()
+        self.assertEqual(self._request_json("GET", "/static/css/theme.css")[0], 404)
+
         status, cfg = self._request_json("GET", "/api/config")
         self.assertEqual(status, 200)
         self.assertEqual(cfg["editorUrl"], "http://127.0.0.1:8765/editor")
+        self.assertEqual(cfg["gplColumns"], 5)
+        self.assertEqual(len(cfg["tones"]), 5)  # type: ignore[arg-type]
 
         for missing in ("/static/", "/static/../cli.py", "/editor", "/api/assets"):
             with self.subTest(missing=missing):

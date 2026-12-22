@@ -10,11 +10,17 @@ from typing import Any
 
 from reta_palette.constants import (
     DEFAULT_CATEGORY,
+    DEFAULT_GPL_NAME,
+    DEFAULT_MATERIAL_HINT,
     DEFAULT_PALETTES_FILE,
+    EMPTY_CSS_OUTPUT,
+    GPL_COLUMNS,
+    GPL_HEADER,
     LEGACY_CSS_FILE,
     MATERIAL_NATURAL,
     MATERIAL_VIBRANT,
     MAX_CATEGORY_LEN,
+    PALETTE_NAME_MAX_LEN,
     STORE_VERSION,
 )
 from reta_palette.generator import (
@@ -28,7 +34,7 @@ from reta_palette.generator import (
     validate_hex_color,
 )
 
-PALETTE_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
+PALETTE_NAME_PATTERN = re.compile(rf"^[a-zA-Z0-9][a-zA-Z0-9_-]{{0,{PALETTE_NAME_MAX_LEN - 1}}}$")
 INVALID_CATEGORY_CHARS = set("/\\[]\r\n\t\0")
 
 
@@ -96,7 +102,7 @@ def _validate_material_hint(material: str | None) -> str | None:
     if material is None:
         return None
     clean = material.strip().lower()
-    if not clean or clean == "auto":
+    if not clean or clean == DEFAULT_MATERIAL_HINT:
         return None
     if clean in (MATERIAL_NATURAL, MATERIAL_VIBRANT):
         return clean
@@ -391,15 +397,15 @@ class PaletteStore:
         with self._lock:
             store = self._load_store()
             if not store["entries"]:
-                return ":root {}\n"
+                return EMPTY_CSS_OUTPUT
             palettes = [palette for palette, _ in self._generate_all(store)]
             return format_palette_css(palettes)
 
-    def export_gpl(self, palette_name: str = "palettes") -> str:
+    def export_gpl(self, palette_name: str = DEFAULT_GPL_NAME) -> str:
         """Render GIMP Palette (.gpl) for all palettes."""
         with self._lock:
             store = self._load_store()
             if not store["entries"]:
-                return f"GIMP Palette\nName: {palette_name}\nColumns: 5\n#\n"
+                return f"{GPL_HEADER}\nName: {palette_name}\nColumns: {GPL_COLUMNS}\n#\n"
             palettes = [palette for palette, _ in self._generate_all(store)]
             return format_palette_gpl(palettes, palette_name)

@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Color Palette Catalog</title>
+  <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/common.css">
   <style>
     .topbar {
@@ -35,7 +36,7 @@
 
     .stats {
       font-size: 0.85rem;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
     }
 
     .controls-row {
@@ -55,15 +56,15 @@
       width: 100%;
       padding: 9px 12px;
       border-radius: 8px;
-      border: 1px solid var(--ui-border);
-      background: var(--ui-surface);
-      color: var(--ui-text);
+      border: 1px solid var(--PALETTE_BORDER);
+      background: var(--PALETTE_SURFACE);
+      color: var(--PALETTE_TXT);
       font-size: 0.9rem;
       outline: none;
     }
 
     .search-box input:focus {
-      border-color: var(--ui-accent);
+      border-color: var(--PALETTE_ACCENT);
     }
 
     .filter-group {
@@ -94,19 +95,19 @@
       gap: 10px;
       font-size: 0.95rem;
       font-weight: 600;
-      color: var(--ui-text);
+      color: var(--PALETTE_TXT);
       letter-spacing: 0.02em;
     }
 
     .category-line {
       flex: 1;
       height: 1px;
-      background: var(--ui-border);
+      background: var(--PALETTE_BORDER);
     }
 
     .category-count {
       font-size: 0.78rem;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
       font-weight: 500;
     }
 
@@ -117,8 +118,8 @@
     }
 
     .card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
+      background: var(--PALETTE_SURFACE);
+      border: 1px solid var(--PALETTE_BORDER);
       border-radius: 12px;
       padding: 16px;
       display: flex;
@@ -143,7 +144,7 @@
     .card-title {
       font-size: 1.05rem;
       font-weight: 700;
-      color: var(--ui-text);
+      color: var(--PALETTE_TXT);
     }
 
     .badge-row {
@@ -153,20 +154,11 @@
       flex-wrap: wrap;
     }
 
-    .badge {
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--ui-border);
-      color: var(--ui-muted);
-      background: var(--ui-surface-2);
-    }
-
     .badge-source {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--PALETTE_FONT_MONO);
       cursor: pointer;
     }
 
@@ -174,7 +166,7 @@
       width: 9px;
       height: 9px;
       border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid color-mix(in srgb, var(--PALETTE_TXT_INV) 25%, transparent);
     }
 
     .card-actions {
@@ -192,8 +184,8 @@
 
     .preview-stage {
       border-radius: 8px;
-      border: 1px solid var(--ui-border);
-      background: var(--stage-bg);
+      border: 1px solid var(--PALETTE_BORDER);
+      background: var(--PALETTE_STAGE_CAVE);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -202,13 +194,17 @@
       gap: 6px;
     }
 
+    .preview-stage.is-sky {
+      background: var(--PALETTE_STAGE_SKY);
+    }
+
     .preview-stage.is-checker {
-      background-color: #2A2D37;
+      background-color: var(--PALETTE_STAGE_CHK_A);
       background-image:
-        linear-gradient(45deg, #323642 25%, transparent 25%),
-        linear-gradient(-45deg, #323642 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #323642 75%),
-        linear-gradient(-45deg, transparent 75%, #323642 75%);
+        linear-gradient(45deg, var(--PALETTE_STAGE_CHK_B) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--PALETTE_STAGE_CHK_B) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--PALETTE_STAGE_CHK_B) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--PALETTE_STAGE_CHK_B) 75%);
       background-size: 16px 16px;
       background-position: 0 0, 0 8px, 8px -8px, -8px 0;
     }
@@ -222,7 +218,7 @@
 
     .preview-label {
       font-size: 0.68rem;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
     }
 
     .ramps {
@@ -235,7 +231,7 @@
       font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
       margin-bottom: 4px;
     }
 
@@ -246,8 +242,8 @@
     }
 
     .swatch {
-      background: var(--ui-surface-2);
-      border: 1px solid var(--ui-border);
+      background: var(--PALETTE_SURFACE_ALT);
+      border: 1px solid var(--PALETTE_BORDER);
       border-radius: 6px;
       overflow: hidden;
       cursor: pointer;
@@ -259,7 +255,7 @@
 
     .swatch:hover {
       transform: translateY(-2px);
-      border-color: var(--ui-text);
+      border-color: var(--PALETTE_TXT);
     }
 
     .swatch-color {
@@ -276,21 +272,21 @@
 
     .swatch-role {
       font-size: 0.64rem;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
       font-weight: 600;
     }
 
     .swatch-hex {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--PALETTE_FONT_MONO);
       font-size: 0.66rem;
-      color: var(--ui-text);
+      color: var(--PALETTE_TXT);
     }
 
     .empty-state {
       text-align: center;
       padding: 48px 16px;
-      color: var(--ui-muted);
-      border: 1px dashed var(--ui-border);
+      color: var(--PALETTE_TXT_MUTED);
+      border: 1px dashed var(--PALETTE_BORDER);
       border-radius: 12px;
     }
 
@@ -326,8 +322,8 @@
       gap: 10px;
       padding: 10px;
       border-radius: 8px;
-      border: 1px solid var(--ui-border);
-      background: var(--ui-bg);
+      border: 1px solid var(--PALETTE_BORDER);
+      background: var(--PALETTE_BG);
     }
 
     .category-row-info {
@@ -362,7 +358,7 @@
       align-items: center;
       gap: 8px;
       font-size: 0.84rem;
-      color: var(--ui-muted);
+      color: var(--PALETTE_TXT_MUTED);
     }
 
     @media (max-width: 480px) {
@@ -436,8 +432,8 @@
       <div class="field">
         <label class="field-label" for="color-hex-input">Source Color</label>
         <div class="color-row">
-          <input id="color-picker-input" class="color-picker" type="color" value="#3BB143">
-          <input id="color-hex-input" class="input" type="text" value="#3BB143" placeholder="#3BB143" required>
+          <input id="color-picker-input" class="color-picker" type="color">
+          <input id="color-hex-input" class="input" type="text" required>
         </div>
       </div>
 
@@ -530,7 +526,6 @@
 
   <script type="module">
     import {
-      TONE_DEFS,
       apiJson,
       createToaster,
       hexToRgb,
@@ -538,15 +533,22 @@
       normalizeHex6
     } from "/static/js/core.js";
 
-    const STAGE_COLORS = {
-      cave: "#14161D",
-      sky: "#CFE8F7",
-      checker: "checker"
+    const STAGE_CLASSES = {
+      cave: "",
+      sky: "is-sky",
+      checker: "is-checker"
     };
 
     const state = {
       palettes: [],
       categories: [],
+      tones: [],
+      defaultCategory: "",
+      defaultMaterialHint: "auto",
+      defaultSampleHex: "",
+      defaultGplName: "palettes",
+      gplHeader: "GIMP Palette",
+      gplColumns: 5,
       query: "",
       mode: "all",
       category: "all",
@@ -596,7 +598,8 @@
     const renameCatMerge = document.getElementById("rename-cat-merge");
     const renameCatError = document.getElementById("rename-cat-error");
 
-    const showToast = createToaster(toastEl);
+    let showToast = createToaster(toastEl);
+    let lifecycle = null;
 
     function showErrorBox(el, message) {
       if (!message) {
@@ -640,13 +643,18 @@
     }
 
     function downloadGpl(palettes, filename) {
-      const lines = ["GIMP Palette", "Name: " + filename.replace(".gpl", ""), "Columns: 5", "#"];
+      const lines = [
+        state.gplHeader,
+        "Name: " + filename.replace(".gpl", ""),
+        `Columns: ${state.gplColumns}`,
+        "#"
+      ];
       palettes.forEach((item) => {
-        TONE_DEFS.forEach(({ key, cssSuffix }) => {
+        state.tones.forEach(({ key, cssSuffix }) => {
           const [r, g, b] = hexToRgb(item.foreground[key]);
           lines.push(`${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${item.name}-${cssSuffix}`);
         });
-        TONE_DEFS.forEach(({ key, cssSuffix }) => {
+        state.tones.forEach(({ key, cssSuffix }) => {
           const [r, g, b] = hexToRgb(item.background[key]);
           lines.push(`${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${item.name}-bg-${cssSuffix}`);
         });
@@ -662,8 +670,8 @@
     }
 
     function buildCssBlock(item) {
-      const fgLines = TONE_DEFS.map(({ key, cssSuffix }) => `  --${item.name}-${cssSuffix}: ${item.foreground[key]};`);
-      const bgLines = TONE_DEFS.map(({ key, cssSuffix }) => `  --${item.name}-bg-${cssSuffix}: ${item.background[key]};`);
+      const fgLines = state.tones.map(({ key, cssSuffix }) => `  --${item.name}-${cssSuffix}: ${item.foreground[key]};`);
+      const bgLines = state.tones.map(({ key, cssSuffix }) => `  --${item.name}-bg-${cssSuffix}: ${item.background[key]};`);
       return [...fgLines, ...bgLines].join("\n");
     }
 
@@ -716,7 +724,7 @@
       const row = document.createElement("div");
       row.className = "swatch-row";
 
-      TONE_DEFS.forEach(({ key, label, cssSuffix }) => {
+      state.tones.forEach(({ key, label, cssSuffix }) => {
         const hex = rampData[key];
         const btn = document.createElement("button");
         btn.type = "button";
@@ -832,10 +840,8 @@
       body.className = "card-body";
 
       const stage = document.createElement("div");
-      stage.className = "preview-stage" + (state.stage === "checker" ? " is-checker" : "");
-      if (state.stage !== "checker") {
-        stage.style.background = STAGE_COLORS[state.stage];
-      }
+      const stageClass = STAGE_CLASSES[state.stage] || "";
+      stage.className = stageClass ? `preview-stage ${stageClass}` : "preview-stage";
 
       const canvas = document.createElement("canvas");
       canvas.className = "pixel-canvas";
@@ -1026,18 +1032,18 @@
         colorNameInput.value = item.name;
         colorHexInput.value = item.sourceHex;
         colorPickerInput.value = item.sourceHex;
-        setModalHint(item.materialHint || "auto");
+        setModalHint(item.materialHint || state.defaultMaterialHint);
         state.modalCategory = item.category;
       } else {
         state.editingName = null;
         colorModalTitle.textContent = "Add New Color";
         colorNameInput.value = "";
-        colorHexInput.value = "#3BB143";
-        colorPickerInput.value = "#3BB143";
-        setModalHint("auto");
+        colorHexInput.value = state.defaultSampleHex;
+        colorPickerInput.value = state.defaultSampleHex;
+        setModalHint(state.defaultMaterialHint);
         state.modalCategory = state.category !== "all"
           ? state.category
-          : (state.categories[0] || "General");
+          : (state.categories[0] || state.defaultCategory);
       }
 
       renderModalCategoryChips();
@@ -1101,7 +1107,7 @@
               method: "DELETE"
             });
             applyServerData(data);
-            notifySync();
+            if (lifecycle) lifecycle.notifySync();
             showToast(`Deleted category '${cat}'`);
           } catch (err) {
             showErrorBox(categoryFormError, err.message);
@@ -1197,7 +1203,7 @@
           body: JSON.stringify(payload)
         });
         applyServerData(data);
-        notifySync();
+        if (lifecycle) lifecycle.notifySync();
         closeModal("color");
         showToast(isEdit ? `Updated '--${payload.name}'` : `Added '--${payload.name}'`);
       } catch (err) {
@@ -1213,7 +1219,7 @@
           { method: "DELETE" }
         );
         applyServerData(data);
-        notifySync();
+        if (lifecycle) lifecycle.notifySync();
         showToast(`Deleted '--${state.deleteTargetName}'`);
         closeModal("delete");
       } catch (err) {
@@ -1235,7 +1241,7 @@
         });
         newCategoryNameInput.value = "";
         applyServerData(data);
-        notifySync();
+        if (lifecycle) lifecycle.notifySync();
         showToast(`Added category '${name}'`);
       } catch (err) {
         showErrorBox(categoryFormError, err.message);
@@ -1255,7 +1261,7 @@
           })
         });
         applyServerData(data);
-        notifySync();
+        if (lifecycle) lifecycle.notifySync();
         closeModal("renameCategory");
         showToast(`Category updated`);
       } catch (err) {
@@ -1303,26 +1309,45 @@
         showToast("No palettes to export");
         return;
       }
-      downloadGpl(filtered, "palettes.gpl");
+      downloadGpl(filtered, `${state.defaultGplName}.gpl`);
     });
 
-    const { notifySync } = initTabLifecycle({
-      onSync: () => loadPalettes(true),
-    });
-
-    apiJson("/api/config")
-      .then((cfg) => {
+    async function bootstrap() {
+      try {
+        const [cfg, data] = await Promise.all([
+          apiJson("/api/config"),
+          apiJson("/api/palettes"),
+        ]);
+        state.tones = cfg.tones || [];
+        state.defaultCategory = cfg.defaultCategory || "";
+        state.defaultMaterialHint = cfg.defaultMaterialHint || "auto";
+        state.defaultSampleHex = cfg.defaultSampleHex || "";
+        state.defaultGplName = cfg.defaultGplName || "palettes";
+        state.gplHeader = cfg.gplHeader || "GIMP Palette";
+        state.gplColumns = cfg.gplColumns || state.tones.length;
         state.editorUrl = cfg.editorUrl || "";
+
+        colorHexInput.placeholder = state.defaultSampleHex;
+        showToast = createToaster(toastEl, cfg.toastMs);
+        lifecycle = initTabLifecycle({
+          onSync: () => loadPalettes(true),
+          heartbeatMs: cfg.heartbeatMs,
+          syncChannelName: cfg.syncChannelName,
+          syncStorageKey: cfg.syncStorageKey,
+        });
+
         const editorLink = document.getElementById("open-editor-link");
         if (editorLink && state.editorUrl) {
           editorLink.href = state.editorUrl;
           editorLink.style.display = "";
         }
-        if (state.palettes.length > 0) renderCatalog();
-      })
-      .catch(() => { });
+        applyServerData(data);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
 
-    loadPalettes();
+    bootstrap();
   </script>
 </body>
 

@@ -26,12 +26,12 @@ make export-css
 make export-gpl
 ```
 
-## Shared Palette Store
+## Shared Store & UI Theme
 
-Set `RETA_PALETTES_FILE` to share one JSON file across `reta-palette` and `reta-pixel-editor` (auto-created if missing):
+Set `RETA_PALETTES_FILE` to share one JSON file across `reta-palette` and `reta-pixel-editor` (auto-created if missing). The UI theme resolves `../reta-ui-theme.css` automatically (or via `RETA_THEME_FILE` / `--theme`), falls back to the bundled `static/css/theme.css` when absent, and syncs bundled defaults during `make install` / package builds:
 
 ```bash
-RETA_PALETTES_FILE=../data/palette.json make catalog EDITOR_URL=http://127.0.0.1:8765/editor
+RETA_PALETTES_FILE=../data/palette.json RETA_THEME_FILE=../reta-ui-theme.css make catalog EDITOR_URL=http://127.0.0.1:8765/editor
 ```
 
 ## Python Library Usage

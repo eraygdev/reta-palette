@@ -1,0 +1,31 @@
+:root {
+  /* Core surfaces */
+  --PALETTE_BG: #111318;
+  --PALETTE_SURFACE: #1A1D24;
+  --PALETTE_SURFACE_ALT: #222630;
+  --PALETTE_BORDER: #2D323E;
+  --PALETTE_SCRIM: rgba(10, 12, 16, 0.76);
+
+  /* Typography colors */
+  --PALETTE_TXT: #ECEDF0;
+  --PALETTE_TXT_MUTED: #9399A8;
+  --PALETTE_TXT_INV: #FFFFFF;
+
+  /* Interactive & semantic accents */
+  --PALETTE_ACCENT: #5B8CFF;
+  --PALETTE_ACCENT_HOV: #709BFF;
+  --PALETTE_WARN: #F59E0B;
+  --PALETTE_WARN_TXT: #FCD34D;
+  --PALETTE_DANGER: #EF4444;
+  --PALETTE_DANGER_TXT: #FCA5A5;
+
+  /* Preview stage backdrops */
+  --PALETTE_STAGE_CAVE: #14161D;
+  --PALETTE_STAGE_SKY: #CFE8F7;
+  --PALETTE_STAGE_CHK_A: #2A2D37;
+  --PALETTE_STAGE_CHK_B: #323642;
+
+  /* Typography families */
+  --PALETTE_FONT_SANS: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --PALETTE_FONT_MONO: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
