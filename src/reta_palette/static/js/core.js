@@ -40,6 +40,49 @@ export function createToaster(toastEl, defaultMs = DEFAULT_TOAST_MS) {
   };
 }
 
+export async function openStudioTool({
+  launchUrl = "/api/studio/launch",
+  target,
+  query = "",
+  fallbackUrl = "",
+  onStatus = null,
+  onError = null,
+}) {
+  const pendingWin = window.open("about:blank", "_blank");
+  if (pendingWin) {
+    try {
+      pendingWin.opener = null;
+      pendingWin.document.title = `Starting ${target}...`;
+      pendingWin.document.body.textContent = `Starting ${target}...`;
+    } catch {}
+  }
+
+  if (onStatus) onStatus(`Opening ${target}...`);
+
+  try {
+    const res = await apiJson(launchUrl, {
+      method: "POST",
+      body: JSON.stringify({ target, query }),
+    });
+    const destUrl = res.url || fallbackUrl;
+    if (pendingWin && !pendingWin.closed) {
+      pendingWin.location.replace(destUrl);
+    } else if (destUrl) {
+      window.open(destUrl, "_blank", "noopener");
+    }
+    if (onStatus) {
+      onStatus(res.launched ? `Started ${target}.` : `Opened ${target}.`);
+    }
+    return res;
+  } catch (err) {
+    if (pendingWin && !pendingWin.closed) {
+      pendingWin.close();
+    }
+    if (onError) onError(err);
+    return null;
+  }
+}
+
 export function initTabLifecycle({
   onSync = null,
   heartbeatMs = DEFAULT_HEARTBEAT_MS,
@@ -58,10 +101,12 @@ export function initTabLifecycle({
 
   function sendHeartbeat() {
     if (byeSent) return;
+    const hidden =
+      typeof document !== "undefined" && document.visibilityState === "hidden";
     fetch("/api/heartbeat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientId }),
+      body: JSON.stringify({ clientId, hidden }),
       keepalive: true,
     }).catch(() => {});
   }
@@ -71,16 +116,23 @@ export function initTabLifecycle({
     if (byeSent) return;
     byeSent = true;
     const url = `/api/bye?id=${encodeURIComponent(clientId)}`;
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(url);
-    } else {
-      fetch(url, { method: "POST", keepalive: true }).catch(() => {});
+    if (navigator.sendBeacon && navigator.sendBeacon(url)) {
+      return;
     }
+    fetch(url, { method: "POST", keepalive: true }).catch(() => {});
   }
 
   function resumeLifecycle() {
     byeSent = false;
     sendHeartbeat();
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === "visible") {
+      resumeLifecycle();
+    } else {
+      sendHeartbeat();
+    }
   }
 
   function notifySync() {
@@ -96,10 +148,9 @@ export function initTabLifecycle({
   sendHeartbeat();
   const intervalId = setInterval(sendHeartbeat, heartbeatMs);
   window.addEventListener("pagehide", sendBye);
+  window.addEventListener("beforeunload", sendBye);
   window.addEventListener("pageshow", resumeLifecycle);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") resumeLifecycle();
-  });
+  document.addEventListener("visibilitychange", onVisibilityChange);
 
   if (syncChannel && onSync) {
     syncChannel.addEventListener("message", () => onSync());
@@ -117,6 +168,12 @@ export function initTabLifecycle({
   return {
     clientId,
     notifySync,
-    dispose: () => clearInterval(intervalId),
+    dispose: () => {
+      clearInterval(intervalId);
+      window.removeEventListener("pagehide", sendBye);
+      window.removeEventListener("beforeunload", sendBye);
+      window.removeEventListener("pageshow", resumeLifecycle);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    },
   };
 }

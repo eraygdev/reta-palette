@@ -394,6 +394,8 @@
           <button type="button" id="download-all-gpl" class="btn">Export .gpl</button>
           <a id="open-editor-link" href="/editor" target="_blank" rel="noopener" class="btn" style="display: none;">Open
             Editor ↗</a>
+          <a id="open-codex-link" href="/codex" target="_blank" rel="noopener" class="btn" style="display: none;">Open
+            Codex ↗</a>
         </div>
       </div>
 
@@ -530,7 +532,8 @@
       createToaster,
       hexToRgb,
       initTabLifecycle,
-      normalizeHex6
+      normalizeHex6,
+      openStudioTool
     } from "/static/js/core.js";
 
     const STAGE_CLASSES = {
@@ -554,6 +557,8 @@
       category: "all",
       stage: "cave",
       editorUrl: "",
+      codexUrl: "",
+      studioLaunchUrl: "/api/studio/launch",
       editingName: null,
       modalHint: "auto",
       modalCategory: "",
@@ -600,6 +605,24 @@
 
     let showToast = createToaster(toastEl);
     let lifecycle = null;
+
+    function bindStudioLaunchLink(linkEl, target, query = "") {
+      const label = target === "codex" ? "codex" : "editor";
+      linkEl.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+          return;
+        }
+        event.preventDefault();
+        openStudioTool({
+          launchUrl: state.studioLaunchUrl,
+          target,
+          query,
+          fallbackUrl: linkEl.href,
+          onStatus: (msg) => showToast(msg),
+          onError: (err) => showToast(`Launch ${label} failed: ${err.message}`),
+        });
+      });
+    }
 
     function showErrorBox(el, message) {
       if (!message) {
@@ -826,11 +849,13 @@
       if (state.editorUrl) {
         const drawLink = document.createElement("a");
         drawLink.className = "btn btn-sm";
+        const query = `?palette=${encodeURIComponent(item.name)}`;
         const sep = state.editorUrl.includes("?") ? "&" : "?";
         drawLink.href = `${state.editorUrl}${sep}palette=${encodeURIComponent(item.name)}`;
         drawLink.target = "_blank";
         drawLink.rel = "noopener";
         drawLink.textContent = "Draw ↗";
+        bindStudioLaunchLink(drawLink, "editor", query);
         actions.append(drawLink);
       }
       actions.append(editBtn, deleteBtn, copyCssBtn, gplBtn);
@@ -1326,6 +1351,8 @@
         state.gplHeader = cfg.gplHeader || "GIMP Palette";
         state.gplColumns = cfg.gplColumns || state.tones.length;
         state.editorUrl = cfg.editorUrl || "";
+        state.codexUrl = cfg.codexUrl || "";
+        state.studioLaunchUrl = cfg.studioLaunchUrl || "/api/studio/launch";
 
         colorHexInput.placeholder = state.defaultSampleHex;
         showToast = createToaster(toastEl, cfg.toastMs);
@@ -1340,6 +1367,13 @@
         if (editorLink && state.editorUrl) {
           editorLink.href = state.editorUrl;
           editorLink.style.display = "";
+          bindStudioLaunchLink(editorLink, "editor", "");
+        }
+        const codexLink = document.getElementById("open-codex-link");
+        if (codexLink && state.codexUrl) {
+          codexLink.href = state.codexUrl;
+          codexLink.style.display = "";
+          bindStudioLaunchLink(codexLink, "codex", "");
         }
         applyServerData(data);
       } catch (err) {

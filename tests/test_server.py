@@ -9,7 +9,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from reta_palette.constants import AUTO_SHUTDOWN_GRACE_SEC, CLIENT_STALE_TIMEOUT_SEC, MAX_BODY_BYTES
+from reta_palette.constants import (
+    AUTO_SHUTDOWN_GRACE_SEC,
+    CLIENT_STALE_TIMEOUT_SEC,
+    MAX_BODY_BYTES,
+    NO_CLIENT_STARTUP_TIMEOUT_SEC,
+    VISIBLE_CLIENT_STALE_TIMEOUT_SEC,
+)
 from reta_palette.server import PaletteCatalogServer
 from reta_palette.store import PaletteStoragePaths, PaletteStore
 
@@ -20,6 +26,11 @@ class FakeClock:
 
     def __call__(self) -> float:
         return self.now
+
+
+class FakeProcess:
+    def poll(self) -> int | None:
+        return None
 
 
 class CatalogServerTestCase(unittest.TestCase):
@@ -35,12 +46,29 @@ class CatalogServerTestCase(unittest.TestCase):
         self.theme_file = root / "reta-ui-theme.css"
         self.theme_file.write_text(":root {\n  --PALETTE_BG: #111318;\n}\n", encoding="utf-8")
         self.clock = FakeClock()
+        self.spawn_calls: list[tuple[list[str], Path, dict[str, str]]] = []
+        self.healthy: set[tuple[str, int, str]] = set()
+
+        def _fake_spawn(cmd: list[str], cwd: Path, env: dict[str, str]) -> FakeProcess:
+            self.spawn_calls.append((cmd, cwd, env))
+            if "reta_codex.cli" in cmd:
+                self.healthy.add(("127.0.0.1", 18767, "reta-codex"))
+            else:
+                self.healthy.add(("127.0.0.1", 18765, "reta-pixel-editor"))
+            return FakeProcess()
+
+        def _fake_probe(host: str, port: int, app_id: str) -> bool:
+            return (host, port, app_id) in self.healthy
+
         self.httpd = PaletteCatalogServer(
             ("127.0.0.1", 0),
             self.store,
             clock=self.clock,
-            editor_url="http://127.0.0.1:8765/editor",
+            editor_url="http://127.0.0.1:18765/editor",
+            codex_url="http://127.0.0.1:18767/codex",
             theme_file=self.theme_file,
+            process_spawner=_fake_spawn,
+            health_probe=_fake_probe,
         )
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -93,6 +121,77 @@ class CatalogServerTestCase(unittest.TestCase):
         self.clock.now += AUTO_SHUTDOWN_GRACE_SEC
         self.assertTrue(self.httpd.should_auto_shutdown())
 
+        self.httpd.record_heartbeat("tab-vis", hidden=False)
+        self.clock.now += VISIBLE_CLIENT_STALE_TIMEOUT_SEC + 0.5
+        self.assertFalse(self.httpd.should_auto_shutdown())
+        self.clock.now += AUTO_SHUTDOWN_GRACE_SEC
+        self.assertTrue(self.httpd.should_auto_shutdown())
+
+        no_client = PaletteCatalogServer(
+            ("127.0.0.1", 0),
+            self.store,
+            clock=self.clock,
+            startup_timeout_sec=NO_CLIENT_STARTUP_TIMEOUT_SEC,
+            theme_file=self.theme_file,
+        )
+        try:
+            self.assertFalse(no_client.should_auto_shutdown())
+            self.clock.now += NO_CLIENT_STARTUP_TIMEOUT_SEC
+            self.assertTrue(no_client.should_auto_shutdown())
+        finally:
+            no_client.server_close()
+
+    def test_studio_launch_endpoint_and_guards(self) -> None:
+        status, body = self._request_json(
+            "POST",
+            "/api/studio/launch",
+            {"target": "editor", "query": "?palette=moss"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(body["launched"])
+        self.assertEqual(body["url"], "http://127.0.0.1:18765/editor?palette=moss")
+        self.assertEqual(len(self.spawn_calls), 1)
+        self.assertIn("--exit-if-no-client", self.spawn_calls[0][0])
+
+        status2, body2 = self._request_json("POST", "/api/studio/launch", {"target": "editor"})
+        self.assertEqual(status2, 200)
+        self.assertTrue(body2["alreadyRunning"])
+        self.assertEqual(len(self.spawn_calls), 1)
+
+        self.assertEqual(
+            self._request_json("POST", "/api/studio/launch", {"target": "shell"})[0],
+            400,
+        )
+        codex_status, codex_body = self._request_json(
+            "POST", "/api/studio/launch", {"target": "codex"}
+        )
+        self.assertEqual(codex_status, 200)
+        self.assertTrue(codex_body["launched"])
+        self.assertEqual(codex_body["url"], "http://127.0.0.1:18767/codex")
+        self.assertEqual(len(self.spawn_calls), 2)
+        codex_cmd = self.spawn_calls[1][0]
+        self.assertNotIn("--exit-if-no-client", codex_cmd)
+        self.assertIn("--workspace", codex_cmd)
+        self.assertIn("--editor-url", codex_cmd)
+        self.assertIn("--palette-url", codex_cmd)
+
+        codex_status2, codex_body2 = self._request_json(
+            "POST", "/api/studio/launch", {"target": "codex"}
+        )
+        self.assertEqual(codex_status2, 200)
+        self.assertTrue(codex_body2["alreadyRunning"])
+        self.assertEqual(len(self.spawn_calls), 2)
+
+        self.assertEqual(
+            self._request_json(
+                "POST",
+                "/api/studio/launch",
+                {"target": "editor"},
+                headers={"Sec-Fetch-Site": "cross-site"},
+            )[0],
+            403,
+        )
+
     def test_routes_and_palette_crud_http(self) -> None:
         for route, expected_mime in (
             ("/", "text/html"),
@@ -111,7 +210,9 @@ class CatalogServerTestCase(unittest.TestCase):
 
         status, cfg = self._request_json("GET", "/api/config")
         self.assertEqual(status, 200)
-        self.assertEqual(cfg["editorUrl"], "http://127.0.0.1:8765/editor")
+        self.assertEqual(cfg["editorUrl"], "http://127.0.0.1:18765/editor")
+        self.assertEqual(cfg["codexUrl"], "http://127.0.0.1:18767/codex")
+        self.assertEqual(cfg["studioLaunchUrl"], "/api/studio/launch")
         self.assertEqual(cfg["gplColumns"], 5)
         self.assertEqual(len(cfg["tones"]), 5)  # type: ignore[arg-type]
 

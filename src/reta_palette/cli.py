@@ -10,6 +10,7 @@ from reta_palette.constants import (
     DEFAULT_HOST,
     DEFAULT_PALETTES_FILE,
     DEFAULT_PORT,
+    ENV_CODEX_URL,
     ENV_EDITOR_URL,
     ENV_PALETTES_FILE,
     ENV_THEME_FILE,
@@ -42,7 +43,12 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--editor-url",
         default=os.environ.get(ENV_EDITOR_URL, ""),
-        help="Optional pixel editor URL for Draw links",
+        help="Optional pixel editor URL for Open Editor / Draw links",
+    )
+    parser.add_argument(
+        "--codex-url",
+        default=os.environ.get(ENV_CODEX_URL, ""),
+        help="Optional reta-codex URL for Open Codex link",
     )
     parser.add_argument(
         "--no-browser",
@@ -53,6 +59,11 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
         "--keep-alive",
         action="store_true",
         help="Disable auto-shutdown when browser tabs close",
+    )
+    parser.add_argument(
+        "--exit-if-no-client",
+        action="store_true",
+        help="Shutdown automatically if no browser tab connects after startup grace",
     )
 
 
@@ -145,7 +156,9 @@ def main(argv: list[str] | None = None) -> int:
         port=args.port,
         no_browser=args.no_browser,
         editor_url=args.editor_url,
+        codex_url=args.codex_url,
         keep_alive=args.keep_alive,
+        exit_if_no_client=args.exit_if_no_client,
         theme_file=resolve_theme_file(args.theme),
     )
 

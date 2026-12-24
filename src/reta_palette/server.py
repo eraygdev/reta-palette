@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ipaddress
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -26,10 +28,19 @@ from reta_palette.constants import (
     CLIENT_STALE_TIMEOUT_SEC,
     DEFAULT_HOST,
     DEFAULT_PORT,
+    ENV_CODEX_URL,
+    ENV_EDITOR_URL,
+    ENV_PALETTES_FILE,
+    ENV_THEME_FILE,
+    ENV_WORKSPACE_FILE,
     EXPORT_CSS_FILENAME,
     EXPORT_GPL_FILENAME,
     HEALTH_TIMEOUT_SEC,
+    LAUNCH_POLL_INTERVAL_SEC,
+    LAUNCH_READY_TIMEOUT_SEC,
     MAX_BODY_BYTES,
+    NO_CLIENT_STARTUP_TIMEOUT_SEC,
+    REQUEST_SOCKET_TIMEOUT_SEC,
     ROUTE_BYE,
     ROUTE_CATEGORIES,
     ROUTE_CATEGORIES_ITEM,
@@ -41,8 +52,10 @@ from reta_palette.constants import (
     ROUTE_HEARTBEAT,
     ROUTE_PALETTES,
     ROUTE_PALETTES_ITEM,
+    ROUTE_STUDIO_LAUNCH,
     ROUTE_THEME_CSS,
     STATIC_URL_PREFIX,
+    VISIBLE_CLIENT_STALE_TIMEOUT_SEC,
     WATCHDOG_POLL_SEC,
     get_client_config,
     resolve_theme_file,
@@ -64,8 +77,11 @@ STATIC_MIME_TYPES = {
     ".svg": "image/svg+xml",
 }
 
+EDITOR_APP_ID = "reta-pixel-editor"
+CODEX_APP_ID = "reta-codex"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
 WILDCARD_BIND_HOSTS = ("0.0.0.0", "::", "")
+MAX_LAUNCH_QUERY_LEN = 256
 
 BROWSER_CANDIDATES = (
     "chromium",
@@ -73,6 +89,35 @@ BROWSER_CANDIDATES = (
     "google-chrome",
     "google-chrome-stable",
 )
+
+ProcessSpawner = Callable[[list[str], Path, dict[str, str]], Any]
+HealthProbe = Callable[[str, int, str], bool]
+
+
+def _resolve_studio_root() -> Path:
+    resolved_self = Path(__file__).resolve()
+    if len(resolved_self.parents) > 3:
+        return resolved_self.parents[3]
+    return Path.cwd().parent
+
+
+def _is_loopback_host(raw_host: str) -> bool:
+    candidate = raw_host.strip().lower()
+    if not candidate:
+        return False
+    if candidate == "localhost":
+        return True
+    unbracketed = (
+        candidate[1:-1] if candidate.startswith("[") and candidate.endswith("]") else candidate
+    )
+    host_only = unbracketed.split("%", 1)[0]
+    try:
+        parsed = ipaddress.ip_address(host_only)
+    except ValueError:
+        return False
+    if isinstance(parsed, ipaddress.IPv6Address) and parsed.ipv4_mapped is not None:
+        parsed = parsed.ipv4_mapped
+    return parsed.is_loopback
 
 
 def _open_in_browser(url: str) -> None:
@@ -82,24 +127,66 @@ def _open_in_browser(url: str) -> None:
             subprocess.Popen(
                 [resolved, url],
                 start_new_session=True,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                close_fds=True,
             )
             return
     webbrowser.open(url, new=2)
 
 
-def is_server_running(host: str, port: int) -> bool:
-    """Check if a reta-palette server is listening on host:port."""
-    health_url = f"http://{host}:{port}{ROUTE_HEALTH}"
+def _check_app_health(host: str, port: int, expected_app: str) -> bool:
+    probe_host = "127.0.0.1" if host in WILDCARD_BIND_HOSTS else host
+    health_url = f"http://{probe_host}:{port}{ROUTE_HEALTH}"
     try:
         with urllib.request.urlopen(health_url, timeout=HEALTH_TIMEOUT_SEC) as resp:
             if resp.status != HTTPStatus.OK:
                 return False
             data = json.loads(resp.read().decode("utf-8"))
-            return isinstance(data, dict) and data.get("app") == APP_ID
+            return isinstance(data, dict) and data.get("app") == expected_app
     except (OSError, urllib.error.URLError, json.JSONDecodeError):
         return False
+
+
+def is_server_running(host: str, port: int) -> bool:
+    """Check if a reta-palette server is listening on host:port."""
+    return _check_app_health(host, port, APP_ID)
+
+
+def _default_process_spawner(
+    cmd: list[str],
+    cwd: Path,
+    env: dict[str, str],
+) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+
+def _merge_query_string(base_url: str, extra_query: str) -> str:
+    cleaned = extra_query.strip()
+    if not cleaned:
+        return base_url
+    if len(cleaned) > MAX_LAUNCH_QUERY_LEN or any(ord(ch) < 32 for ch in cleaned):
+        raise ValidationError("Invalid query string.")
+    raw_query = cleaned.removeprefix("?")
+    parsed = urllib.parse.urlsplit(base_url)
+    merged_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
+    extra_pairs = urllib.parse.parse_qsl(raw_query, keep_blank_values=False)
+    extra_keys = {key for key, _ in extra_pairs}
+    kept_pairs = [(k, v) for k, v in merged_pairs if k not in extra_keys]
+    final_query = urllib.parse.urlencode(kept_pairs + extra_pairs)
+    return urllib.parse.urlunsplit(
+        (parsed.scheme, parsed.netloc, parsed.path, final_query, parsed.fragment)
+    )
 
 
 class PaletteCatalogServer(ThreadingHTTPServer):
@@ -115,26 +202,36 @@ class PaletteCatalogServer(ThreadingHTTPServer):
         store: PaletteStore,
         clock: Callable[[], float] = time.monotonic,
         editor_url: str = "",
+        codex_url: str = "",
         keep_alive: bool = False,
+        startup_timeout_sec: float | None = None,
         theme_file: Path | None = None,
+        process_spawner: ProcessSpawner | None = None,
+        health_probe: HealthProbe | None = None,
     ) -> None:
         self.store = store
         self.editor_url = editor_url
+        self.codex_url = codex_url
         self.theme_file = resolve_theme_file(theme_file)
         self._keep_alive = keep_alive
+        self._startup_timeout_sec = startup_timeout_sec
         self._clock = clock
+        self._started_at = clock()
         self._clients_lock = threading.Lock()
-        self._active_clients: dict[str, float] = {}
+        self._active_clients: dict[str, tuple[float, bool | None]] = {}
         self._has_seen_client = False
         self._empty_since: float | None = None
+        self._launch_lock = threading.Lock()
+        self.process_spawner = process_spawner or _default_process_spawner
+        self.health_probe = health_probe or _check_app_health
         super().__init__(server_address, CatalogRequestHandler)
 
-    def record_heartbeat(self, client_id: str) -> None:
+    def record_heartbeat(self, client_id: str, hidden: bool | None = None) -> None:
         """Register active browser tab heartbeat."""
         if not client_id:
             return
         with self._clients_lock:
-            self._active_clients[client_id] = self._clock()
+            self._active_clients[client_id] = (self._clock(), hidden)
             self._has_seen_client = True
             self._empty_since = None
 
@@ -144,22 +241,33 @@ class PaletteCatalogServer(ThreadingHTTPServer):
             return
         with self._clients_lock:
             self._active_clients.pop(client_id, None)
-            if self._has_seen_client and not self._active_clients and self._empty_since is None:
+            if (
+                self._has_seen_client
+                and not self._active_clients
+                and self._empty_since is None
+            ):
                 self._empty_since = self._clock()
 
     def should_auto_shutdown(self, now: float | None = None) -> bool:
-        """Check whether all browser tabs closed past grace period."""
+        """Check whether all browser tabs closed past grace period or startup timed out."""
         if self._keep_alive:
             return False
         current = self._clock() if now is None else now
         with self._clients_lock:
             if not self._has_seen_client:
-                return False
+                if self._startup_timeout_sec is None:
+                    return False
+                return (current - self._started_at) >= self._startup_timeout_sec
 
             stale = [
                 cid
-                for cid, seen_at in self._active_clients.items()
-                if current - seen_at > CLIENT_STALE_TIMEOUT_SEC
+                for cid, (seen_at, is_hidden) in self._active_clients.items()
+                if current - seen_at
+                > (
+                    VISIBLE_CLIENT_STALE_TIMEOUT_SEC
+                    if is_hidden is False
+                    else CLIENT_STALE_TIMEOUT_SEC
+                )
             ]
             for cid in stale:
                 self._active_clients.pop(cid, None)
@@ -174,11 +282,181 @@ class PaletteCatalogServer(ThreadingHTTPServer):
 
             return (current - self._empty_since) >= AUTO_SHUTDOWN_GRACE_SEC
 
+    def _build_launch_spec(
+        self,
+        target: str,
+        target_host: str,
+        target_port: int,
+    ) -> tuple[str, Path, list[str], dict[str, str]]:
+        studio_root = _resolve_studio_root()
+        bind_host = self.server_address[0]
+        self_host = "127.0.0.1" if bind_host in WILDCARD_BIND_HOSTS else bind_host
+        self_palette_url = f"http://{self_host}:{self.server_port}/"
+        palettes_path = str(self.store.palettes_file.resolve())
+
+        child_env = dict(os.environ)
+        python_paths: list[str] = []
+        palette_src = studio_root / "reta-palette" / "src"
+        if palette_src.is_dir():
+            python_paths.append(str(palette_src))
+        child_env[ENV_PALETTES_FILE] = palettes_path
+        if self.theme_file is not None and self.theme_file.is_file():
+            child_env[ENV_THEME_FILE] = str(self.theme_file.resolve())
+            child_env["RETA_UI_THEME_FILE"] = str(self.theme_file.resolve())
+
+        if target == "editor":
+            cwd = studio_root / "reta-pixel-editor"
+            if not cwd.is_dir():
+                raise StorageError(f"Sibling directory not found: {cwd}")
+            cmd = [
+                sys.executable,
+                "server.py",
+                "--host",
+                target_host,
+                "--port",
+                str(target_port),
+                "--palettes",
+                palettes_path,
+                "--palette-url",
+                self_palette_url,
+                "--no-browser",
+                "--exit-if-no-client",
+            ]
+            if self.codex_url:
+                cmd.extend(["--codex-url", self.codex_url])
+                child_env[ENV_CODEX_URL] = self.codex_url
+            app_id = EDITOR_APP_ID
+        else:
+            cwd = studio_root / "reta-codex"
+            if not cwd.is_dir():
+                raise StorageError(f"Sibling directory not found: {cwd}")
+            codex_src = cwd / "src"
+            if codex_src.is_dir():
+                python_paths.insert(0, str(codex_src))
+            workspace_path = (
+                os.environ.get(ENV_WORKSPACE_FILE, "").strip()
+                or str((cwd / ".runtime" / "workspace.json").resolve())
+            )
+            cmd = [
+                sys.executable,
+                "-m",
+                "reta_codex.cli",
+                "serve",
+                "--host",
+                target_host,
+                "--port",
+                str(target_port),
+                "--workspace",
+                workspace_path,
+                "--palettes",
+                palettes_path,
+                "--palette-url",
+                self_palette_url,
+                "--no-browser",
+            ]
+            if self.editor_url:
+                cmd.extend(["--editor-url", self.editor_url])
+                child_env[ENV_EDITOR_URL] = self.editor_url
+            if self.theme_file is not None and self.theme_file.is_file():
+                cmd.extend(["--theme", str(self.theme_file.resolve())])
+            app_id = CODEX_APP_ID
+
+        if python_paths:
+            existing_py = child_env.get("PYTHONPATH", "")
+            joined = os.pathsep.join(python_paths)
+            child_env["PYTHONPATH"] = (
+                f"{joined}{os.pathsep}{existing_py}" if existing_py else joined
+            )
+        return app_id, cwd, cmd, child_env
+
+    def launch_studio_tool(self, target: str, query: str = "") -> dict[str, Any]:
+        """Ensure linked sibling studio tool is running and return target URL."""
+        cleaned = target.strip().lower()
+        if cleaned == "editor":
+            base_url = self.editor_url
+            label = "Editor"
+            expected_app = EDITOR_APP_ID
+        elif cleaned == "codex":
+            base_url = self.codex_url
+            label = "Codex"
+            expected_app = CODEX_APP_ID
+        else:
+            raise ValidationError(f"Unsupported launch target: {target!r}")
+
+        if not base_url:
+            raise ValidationError(f"{label} URL is not configured.")
+
+        full_url = _merge_query_string(base_url, query)
+        parsed = urllib.parse.urlsplit(full_url)
+        if (
+            parsed.scheme.lower() != "http"
+            or not parsed.hostname
+            or not _is_loopback_host(parsed.hostname)
+        ):
+            return {
+                "ok": True,
+                "target": cleaned,
+                "url": full_url,
+                "launched": False,
+                "external": True,
+            }
+
+        target_host = parsed.hostname
+        target_port = parsed.port if parsed.port is not None else 80
+        if self.health_probe(target_host, target_port, expected_app):
+            return {
+                "ok": True,
+                "target": cleaned,
+                "url": full_url,
+                "launched": False,
+                "alreadyRunning": True,
+            }
+
+        with self._launch_lock:
+            if self.health_probe(target_host, target_port, expected_app):
+                return {
+                    "ok": True,
+                    "target": cleaned,
+                    "url": full_url,
+                    "launched": False,
+                    "alreadyRunning": True,
+                }
+
+            app_id, cwd, cmd, child_env = self._build_launch_spec(
+                cleaned, target_host, target_port
+            )
+            try:
+                proc = self.process_spawner(cmd, cwd, child_env)
+            except OSError as err:
+                raise StorageError(f"Failed starting {cleaned}: {err}") from err
+
+            deadline = time.monotonic() + LAUNCH_READY_TIMEOUT_SEC
+            while time.monotonic() < deadline:
+                if self.health_probe(target_host, target_port, app_id):
+                    return {
+                        "ok": True,
+                        "target": cleaned,
+                        "url": full_url,
+                        "launched": True,
+                        "alreadyRunning": False,
+                    }
+                exit_code = proc.poll() if hasattr(proc, "poll") else None
+                if exit_code is not None:
+                    raise StorageError(
+                        f"{label} exited immediately with code {exit_code}."
+                    )
+                time.sleep(LAUNCH_POLL_INTERVAL_SEC)
+
+        raise StorageError(
+            f"Timed out waiting for {cleaned} on {target_host}:{target_port}."
+        )
+
 
 class CatalogRequestHandler(BaseHTTPRequestHandler):
     """REST and static router for palette catalog."""
 
     server: PaletteCatalogServer
+    timeout = REQUEST_SOCKET_TIMEOUT_SEC
 
     def log_message(self, format: str, *args: Any) -> None:
         return
@@ -186,7 +464,12 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
     def handle(self) -> None:
         try:
             super().handle()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+        except (
+            BrokenPipeError,
+            ConnectionResetError,
+            ConnectionAbortedError,
+            TimeoutError,
+        ):
             self.close_connection = True
 
     def _send_bytes(
@@ -225,18 +508,6 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             self._send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, f"Template missing: {err}")
             return
         self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_bytes)
-
-    def _send_theme_css(self) -> None:
-        theme_path = self.server.theme_file
-        if not theme_path.is_file():
-            self._send_error_json(HTTPStatus.NOT_FOUND, f"Theme file not found: {theme_path}")
-            return
-        try:
-            self._send_bytes(HTTPStatus.OK, STATIC_MIME_TYPES[".css"], theme_path.read_bytes())
-        except OSError as err:
-            self._send_error_json(
-                HTTPStatus.INTERNAL_SERVER_ERROR, f"Failed reading theme file: {err}"
-            )
 
     def _send_theme_css(self) -> None:
         theme_path = self.server.theme_file
@@ -317,6 +588,25 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
 
         return True
 
+    def _require_loopback_and_same_origin(self) -> bool:
+        client_ip = self.client_address[0] if self.client_address else ""
+        if not _is_loopback_host(client_ip):
+            self._send_error_json(
+                HTTPStatus.FORBIDDEN, "Studio launch endpoint requires loopback access."
+            )
+            return False
+
+        sec_fetch_site = self.headers.get("Sec-Fetch-Site")
+        if sec_fetch_site is not None:
+            clean_site = sec_fetch_site.strip().lower()
+            if clean_site not in ("same-origin", "none"):
+                self._send_error_json(
+                    HTTPStatus.FORBIDDEN, "Cross-site Sec-Fetch-Site rejected."
+                )
+                return False
+
+        return self._require_same_origin()
+
     def _read_json_body(self) -> dict[str, Any]:
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if content_type != "application/json":
@@ -379,6 +669,14 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             category=str(body.get("category", "")),
         )
 
+    def _handle_studio_launch(self) -> dict[str, Any]:
+        body = self._read_json_body()
+        target = str(body.get("target", ""))
+        query = body.get("query", "")
+        if not isinstance(query, str):
+            raise ValidationError("query must be a string.")
+        return self.server.launch_studio_tool(target, query=query)
+
     def _handle_export_css(self) -> None:
         try:
             css_text = self.server.store.export_css()
@@ -425,7 +723,10 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "app": APP_ID})
             return
         if path == ROUTE_CONFIG:
-            self._send_json(HTTPStatus.OK, get_client_config(self.server.editor_url))
+            self._send_json(
+                HTTPStatus.OK,
+                get_client_config(self.server.editor_url, self.server.codex_url),
+            )
             return
         if path == ROUTE_PALETTES:
             self._handle_store_call(self.server.store.list_palettes)
@@ -450,7 +751,11 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
 
             def _hb() -> dict[str, Any]:
                 body = self._read_json_body()
-                self.server.record_heartbeat(str(body.get("clientId", "")).strip())
+                raw_hidden = body.get("hidden")
+                hidden = raw_hidden if isinstance(raw_hidden, bool) else None
+                self.server.record_heartbeat(
+                    str(body.get("clientId", "")).strip(), hidden=hidden
+                )
                 return {"ok": True}
 
             self._handle_store_call(_hb)
@@ -459,6 +764,11 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
             params = urllib.parse.parse_qs(parsed.query)
             self.server.record_bye(params.get("id", [""])[0].strip())
             self._send_json(HTTPStatus.OK, {"ok": True})
+            return
+        if path == ROUTE_STUDIO_LAUNCH:
+            if not self._require_loopback_and_same_origin():
+                return
+            self._handle_store_call(self._handle_studio_launch)
             return
         if path == ROUTE_PALETTES:
             self._handle_store_call(
@@ -564,7 +874,9 @@ def serve_catalog(
     port: int = DEFAULT_PORT,
     no_browser: bool = False,
     editor_url: str = "",
+    codex_url: str = "",
     keep_alive: bool = False,
+    exit_if_no_client: bool = False,
     theme_file: Path | None = None,
 ) -> int:
     """Start local palette catalog server or open tab on existing instance."""
@@ -576,12 +888,18 @@ def serve_catalog(
             print(f"Opened {target_url}")
         return 0
 
+    startup_timeout: float | None = None
+    if not keep_alive and (not no_browser or exit_if_no_client):
+        startup_timeout = NO_CLIENT_STARTUP_TIMEOUT_SEC
+
     try:
         server = PaletteCatalogServer(
             (host, port),
             store,
             editor_url=editor_url,
+            codex_url=codex_url,
             keep_alive=keep_alive,
+            startup_timeout_sec=startup_timeout,
             theme_file=theme_file,
         )
     except OSError as err:

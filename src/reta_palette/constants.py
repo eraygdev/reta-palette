@@ -13,11 +13,18 @@ BROWSER_LAUNCH_DELAY_SEC = 0.25
 HEALTH_TIMEOUT_SEC = 0.5
 AUTO_SHUTDOWN_GRACE_SEC = 3.0
 CLIENT_STALE_TIMEOUT_SEC = 90.0
+VISIBLE_CLIENT_STALE_TIMEOUT_SEC = 15.0
+NO_CLIENT_STARTUP_TIMEOUT_SEC = 45.0
 WATCHDOG_POLL_SEC = 0.5
+REQUEST_SOCKET_TIMEOUT_SEC = 10.0
+LAUNCH_READY_TIMEOUT_SEC = 8.0
+LAUNCH_POLL_INTERVAL_SEC = 0.1
 
 ENV_PALETTES_FILE = "RETA_PALETTES_FILE"
 ENV_EDITOR_URL = "RETA_EDITOR_URL"
+ENV_CODEX_URL = "RETA_CODEX_URL"
 ENV_THEME_FILE = "RETA_THEME_FILE"
+ENV_WORKSPACE_FILE = "RETA_WORKSPACE_FILE"
 
 STORE_VERSION = 1
 DEFAULT_CATEGORY = "General"
@@ -61,6 +68,7 @@ ROUTE_EXPORT_CSS = "/api/export/css"
 ROUTE_EXPORT_GPL = "/api/export/gpl"
 ROUTE_HEARTBEAT = "/api/heartbeat"
 ROUTE_BYE = "/api/bye"
+ROUTE_STUDIO_LAUNCH = "/api/studio/launch"
 
 HEARTBEAT_INTERVAL_MS = 2000
 TOAST_DURATION_MS = 1800
@@ -91,7 +99,7 @@ def resolve_theme_file(explicit_path: str | Path | None = None) -> Path | None:
     return None
 
 
-def get_client_config(editor_url: str = "") -> dict[str, Any]:
+def get_client_config(editor_url: str = "", codex_url: str = "") -> dict[str, Any]:
     """Return shared frontend configuration."""
     return {
         "appId": APP_ID,
@@ -108,4 +116,6 @@ def get_client_config(editor_url: str = "") -> dict[str, Any]:
         "toastMs": TOAST_DURATION_MS,
         "tones": [dict(tone) for tone in TONE_DEFS],
         "editorUrl": editor_url,
+        "codexUrl": codex_url,
+        "studioLaunchUrl": ROUTE_STUDIO_LAUNCH,
     }
