@@ -14,7 +14,7 @@
 - [x] Automatic seeding from legacy `my-colors.css` when `palettes.json` is missing (`src/reta_palette/store.py`, `src/reta_palette/constants.py`)
 - [x] Palette CRUD operations (`list`, `create`, `update`, `delete`) with name, hex, material, and category validation (`src/reta_palette/store.py`)
 - [x] Category management (`create`, `rename` with merge and case-only support, `delete` with non-empty guard) (`src/reta_palette/store.py`)
-- [x] Store-level CSS and `.gpl` export methods (`src/reta_palette/store.py`)
+- [x] **Store Export Methods**: Store-level CSS, `.gpl`, and external JSON export with derived `fg.base` / `bg.base` (`src/reta_palette/store.py`)
 
 ## HTTP Server & REST API
 - [x] Local multi-threaded HTTP catalog server with single-instance detection and browser auto-launch (`src/reta_palette/server.py`)
@@ -32,6 +32,6 @@
 - [x] External shared UI theme CSS tokens (`--PALETTE_*`) decoupled from palette data (`~/Masaüstü/reta-studio/reta-ui-theme.css`, `src/reta_palette/static/css/common.css`)
 
 ## CLI, Packaging & Test Suite
-- [x] `reta-palette` CLI with `serve` (default, `--host`, `--port`, `--palettes`, `--editor-url`, `--no-browser`, `--keep-alive`), `generate` (`--css`, `--gpl`, `--json`, or stdout), and `export` (`--palettes`, `--gpl`, `-o`/`--out`) subcommands plus `RETA_PALETTES_FILE` and `RETA_EDITOR_URL` support (`src/reta_palette/cli.py`, `pyproject.toml`)
+- [x] **CLI & External Sync Targets**: `reta-palette` CLI with `serve`, `generate`, and `export` (`--palettes`, `--gpl`, `--json`, `-o`/`--out`), plus `make export-json` and `make sync-data` targeting `../data/palette.json` (`src/reta_palette/cli.py`, `Makefile`, `pyproject.toml`)
 - [x] Package configuration and developer task targets for install, serve, export, and cleanup (`pyproject.toml`, `Makefile`)
 - [x] Unit test suite, `py_compile` syntax check, colored test runner, and `ruff`/`mypy` (`make check`) targets covering generator math/formatting, store CRUD/seeding/validation, and server routes/lifecycle/security (`tests/run.sh`, `tests/runner.py`, `tests/test_generator.py`, `tests/test_store.py`, `tests/test_server.py`, `Makefile`)

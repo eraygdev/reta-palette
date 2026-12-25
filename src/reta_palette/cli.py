@@ -96,19 +96,20 @@ def _cmd_export(args: argparse.Namespace) -> int:
         PaletteStoragePaths(palettes_file=Path(args.palettes), seed_if_missing=False)
     )
     try:
-        if args.gpl:
-            output = store.export_gpl()
+        if args.json:
             if args.out:
-                Path(args.out).write_text(output, encoding="utf-8")
+                store.export_json_file(Path(args.out))
             else:
-                sys.stdout.write(output)
+                sys.stdout.write(
+                    json.dumps(store.export_json_dict(), indent=2, ensure_ascii=False) + "\n"
+                )
+            return 0
+        output = store.export_gpl() if args.gpl else store.export_css()
+        if args.out:
+            Path(args.out).write_text(output, encoding="utf-8")
         else:
-            output = store.export_css()
-            if args.out:
-                Path(args.out).write_text(output, encoding="utf-8")
-            else:
-                sys.stdout.write(output)
-    except StorageError as err:
+            sys.stdout.write(output)
+    except (OSError, StorageError) as err:
         print(f"Error: {err}", file=sys.stderr)
         return 1
     return 0
@@ -131,13 +132,19 @@ def main(argv: list[str] | None = None) -> int:
     gen_p.add_argument("--gpl", help="Write GIMP Palette (.gpl) to file")
     gen_p.add_argument("--json", help="Write generated JSON ramps to file")
 
-    exp_p = sub.add_parser("export", help="Export palettes.json to CSS or .gpl")
+    exp_p = sub.add_parser("export", help="Export palettes.json to CSS, .gpl, or JSON")
     exp_p.add_argument(
         "--palettes",
         default=os.environ.get(ENV_PALETTES_FILE) or str(DEFAULT_PALETTES_FILE),
         help="Path to palettes.json store",
     )
-    exp_p.add_argument("--gpl", action="store_true", help="Export as .gpl instead of CSS")
+    exp_format = exp_p.add_mutually_exclusive_group()
+    exp_format.add_argument("--gpl", action="store_true", help="Export as .gpl instead of CSS")
+    exp_format.add_argument(
+        "--json",
+        action="store_true",
+        help="Export JSON store with fg.base and bg.base tones",
+    )
     exp_p.add_argument("-o", "--out", help="Output file path (defaults to stdout)")
 
     # Allow running `reta-palette` directly without subcommand to launch catalog

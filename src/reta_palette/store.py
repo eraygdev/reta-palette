@@ -64,6 +64,7 @@ class PaletteStoragePaths:
     palettes_file: Path = DEFAULT_PALETTES_FILE
     legacy_css_file: Path | None = LEGACY_CSS_FILE
     seed_if_missing: bool = True
+    include_base_tones: bool = False
 
 
 @dataclass(frozen=True)
@@ -462,3 +463,26 @@ class PaletteStore:
                 return f"{GPL_HEADER}\nName: {palette_name}\nColumns: {GPL_COLUMNS}\n#\n"
             palettes = [palette for palette, _ in self._generate_all(store)]
             return format_palette_gpl(palettes, palette_name)
+
+    def export_json_dict(self) -> dict[str, Any]:
+        """Build JSON store payload with derived fg.base and bg.base tones."""
+        with self._lock:
+            store = self._load_store()
+            entries: list[dict[str, Any]] = []
+            for raw_entry in store["entries"]:
+                try:
+                    entries.append(_sync_entry_bases(raw_entry))
+                except ValueError as err:
+                    raise StorageError(f"Invalid palette entry in store: {err}") from err
+            return {
+                "version": STORE_VERSION,
+                "categories": list(store["categories"]),
+                "entries": entries,
+            }
+
+    def export_json_file(self, target: Path) -> dict[str, Any]:
+        """Atomically write JSON store with derived fg.base and bg.base tones."""
+        with self._lock:
+            payload = self.export_json_dict()
+            _write_json_atomic(target, payload)
+            return payload

@@ -63,6 +63,7 @@ include $(RETA_BASE)
 
 TEST_CMD ?= bash tests/run.sh
 PALETTES ?= palettes.json
+DATA_PALETTES ?= ../data/palette.json
 HOST ?= 127.0.0.1
 PORT ?= 8766
 EDITOR_URL ?=
@@ -70,7 +71,7 @@ CODEX_URL ?=
 VENV ?= .venv
 PYTHON := $(if $(VIRTUAL_ENV),python3,$(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3))
 
-.PHONY: install sync-theme catalog serve export-css export-gpl test check clean
+.PHONY: install sync-theme sync-data catalog serve export-css export-gpl export-json test check clean
 
 sync-theme:  ## Sync ../reta-ui-theme.css into bundled defaults if present
 	@python3 -c 'import shutil; from pathlib import Path; src = Path("../reta-ui-theme.css"); dst = Path("src/reta_palette/static/css/theme.css"); src.is_file() and shutil.copyfile(src, dst)'
@@ -96,6 +97,15 @@ export-css:  ## Export palettes.json to stdout as CSS variables
 
 export-gpl:  ## Export palettes.json to stdout as GIMP Palette (.gpl)
 	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes $(PALETTES) --gpl
+
+export-json:  ## Export palettes.json to stdout as JSON with fg.base and bg.base
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes $(PALETTES) --json
+
+sync-data:  ## Update ../data/palette.json with fg.base and bg.base tones
+	@src="$(PALETTES)"; \
+	if [ ! -f "$$src" ] && [ -f "$(DATA_PALETTES)" ]; then src="$(DATA_PALETTES)"; fi; \
+	if [ ! -f "$$src" ]; then echo "Error: source palette file not found: $$src" >&2; exit 1; fi; \
+	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes "$$src" --json -o "$(DATA_PALETTES)"
 
 test:  ## Run test suite
 	$(TEST_CMD)

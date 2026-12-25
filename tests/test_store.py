@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from reta_palette.cli import main as cli_main
 from reta_palette.store import (
     CategoryRename,
     ConflictError,

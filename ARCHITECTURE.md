@@ -20,7 +20,7 @@
 * **Web UI Entry Point:** `GET /` (aliases: `/palette`, `/palette.html`) serving `templates/catalog.html`.
 * **External Sibling Theme (`reta-ui-theme.css`):** Optional external CSS file resolved via `--theme`, `RETA_THEME_FILE`, or `../reta-ui-theme.css`; treated as an external token source (`--PALETTE_*`). Falls back to bundled `static/css/theme.css` when unresolved.
 * **External Pixel Editor (`RETA_EDITOR_URL` / `--editor-url`):** Optional URL used only to render `Open Editor ↗` and `Draw ↗` links (`<editor_url>?palette=<name>`).
-* **Shared Store Path (`RETA_PALETTES_FILE` / `--palettes`):** Optional path allowing sibling tools to share the same `palettes.json` file.
+* **Shared Store Path (`RETA_PALETTES_FILE` / `--palettes`) & External Data Sync (`make sync-data`):** Optional path allowing sibling tools to share a store file, plus `export --json -o ../data/palette.json` to write `fg.base` and `bg.base` strictly to external sibling data files without polluting the internal `palettes.json`.
 * **Task Runner (`~/.reta/lib/base.mk`):** External Makefile include providing base targets (`help`, `check`, `test`, `clean`).
 
 ---
