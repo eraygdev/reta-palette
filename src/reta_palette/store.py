@@ -480,6 +480,77 @@ class PaletteStore:
                 "entries": entries,
             }
 
+    def import_missing_from(self, source_path: Path) -> dict[str, Any]:
+        """Import palettes and categories missing from this store."""
+        try:
+            raw_data = json.loads(source_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+            raise StorageError(f"Failed reading '{source_path}': {err}") from err
+
+        if not isinstance(raw_data, dict) or not isinstance(raw_data.get("entries"), list):
+            raise ValidationError(f"Invalid palette source file '{source_path}'.")
+
+        raw_categories = raw_data.get("categories", [])
+        src_categories = raw_categories if isinstance(raw_categories, list) else []
+
+        with self._lock:
+            store = self._load_store()
+            existing_cats = {cat.lower() for cat in store["categories"]}
+            existing_names = {entry["name"].lower() for entry in store["entries"]}
+            added_categories: list[str] = []
+            added_palettes: list[str] = []
+
+            for raw_cat in src_categories:
+                if not isinstance(raw_cat, str):
+                    continue
+                clean_cat = validate_category_name(raw_cat)
+                if clean_cat.lower() not in existing_cats:
+                    store["categories"].append(clean_cat)
+                    existing_cats.add(clean_cat.lower())
+                    added_categories.append(clean_cat)
+
+            for raw_entry in raw_data["entries"]:
+                if not isinstance(raw_entry, dict):
+                    continue
+                mutation = PaletteMutation(
+                    name=str(raw_entry.get("name", "")),
+                    hex_code=str(raw_entry.get("hex", "")),
+                    material=(
+                        str(raw_entry["material"])
+                        if isinstance(raw_entry.get("material"), str)
+                        else None
+                    ),
+                    category=str(raw_entry.get("category") or DEFAULT_CATEGORY),
+                )
+                name, hex_code, material, category = _validate_palette_mutation(mutation)
+                if name.lower() in existing_names:
+                    continue
+                store["entries"].append(
+                    _build_stored_entry(
+                        ColorEntry(
+                            name=name,
+                            hex_code=hex_code,
+                            material=material,
+                            category=category,
+                        )
+                    )
+                )
+                existing_names.add(name.lower())
+                added_palettes.append(name)
+                if category.lower() not in existing_cats:
+                    store["categories"].append(category)
+                    existing_cats.add(category.lower())
+                    added_categories.append(category)
+
+            if added_categories or added_palettes:
+                self._save_store(store)
+
+            return {
+                "addedCategories": added_categories,
+                "addedPalettes": added_palettes,
+                "total": len(store["entries"]),
+            }
+
     def export_json_file(self, target: Path) -> dict[str, Any]:
         """Atomically write JSON store with derived fg.base and bg.base tones."""
         with self._lock:

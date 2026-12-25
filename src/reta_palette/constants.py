@@ -19,6 +19,17 @@ WATCHDOG_POLL_SEC = 0.5
 REQUEST_SOCKET_TIMEOUT_SEC = 10.0
 LAUNCH_READY_TIMEOUT_SEC = 8.0
 LAUNCH_POLL_INTERVAL_SEC = 0.1
+STUDIO_WAIT_TIMEOUT_SEC = 10.0
+STUDIO_WAIT_POLL_SEC = 0.15
+
+CHROME_LINUX_BINS = (
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+)
+CHROME_MAC_APP = "Google Chrome"
+CHROME_MAC_APP_PATH = Path("/Applications/Google Chrome.app")
 
 ENV_PALETTES_FILE = "RETA_PALETTES_FILE"
 ENV_EDITOR_URL = "RETA_EDITOR_URL"

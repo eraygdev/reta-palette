@@ -71,7 +71,7 @@ CODEX_URL ?=
 VENV ?= .venv
 PYTHON := $(if $(VIRTUAL_ENV),python3,$(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3))
 
-.PHONY: install sync-theme sync-data catalog serve export-css export-gpl export-json test check clean
+.PHONY: install sync-theme sync-data import-data catalog serve export-css export-gpl export-json test check clean
 
 sync-theme:  ## Sync ../reta-ui-theme.css into bundled defaults if present
 	@python3 -c 'import shutil; from pathlib import Path; src = Path("../reta-ui-theme.css"); dst = Path("src/reta_palette/static/css/theme.css"); src.is_file() and shutil.copyfile(src, dst)'
@@ -106,6 +106,10 @@ sync-data:  ## Update ../data/palette.json with fg.base and bg.base tones
 	if [ ! -f "$$src" ] && [ -f "$(DATA_PALETTES)" ]; then src="$(DATA_PALETTES)"; fi; \
 	if [ ! -f "$$src" ]; then echo "Error: source palette file not found: $$src" >&2; exit 1; fi; \
 	PYTHONPATH=src $(PYTHON) -m reta_palette.cli export --palettes "$$src" --json -o "$(DATA_PALETTES)"
+
+import-data:  ## Import missing palettes and categories from ../data/palette.json into palettes.json
+	@if [ ! -f "$(DATA_PALETTES)" ]; then echo "Error: data palette file not found: $(DATA_PALETTES)" >&2; exit 1; fi
+	PYTHONPATH=src $(PYTHON) -c "import sys; from pathlib import Path; from reta_palette.store import PaletteStoragePaths, PaletteStore; res = PaletteStore(PaletteStoragePaths(palettes_file=Path(sys.argv[2]))).import_missing_from(Path(sys.argv[1])); ap = res['addedPalettes']; ac = res['addedCategories']; tot = res['total']; print(f'Imported {len(ap)} palette(s), {len(ac)} category(ies) (total: {tot}).')" "$(DATA_PALETTES)" "$(PALETTES)"
 
 test:  ## Run test suite
 	$(TEST_CMD)

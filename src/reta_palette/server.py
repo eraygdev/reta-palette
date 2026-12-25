@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -25,6 +25,9 @@ from reta_palette.constants import (
     AUTO_SHUTDOWN_GRACE_SEC,
     BROWSER_LAUNCH_DELAY_SEC,
     CATALOG_HTML_ROUTES,
+    CHROME_LINUX_BINS,
+    CHROME_MAC_APP,
+    CHROME_MAC_APP_PATH,
     CLIENT_STALE_TIMEOUT_SEC,
     DEFAULT_HOST,
     DEFAULT_PORT,
@@ -55,6 +58,8 @@ from reta_palette.constants import (
     ROUTE_STUDIO_LAUNCH,
     ROUTE_THEME_CSS,
     STATIC_URL_PREFIX,
+    STUDIO_WAIT_POLL_SEC,
+    STUDIO_WAIT_TIMEOUT_SEC,
     VISIBLE_CLIENT_STALE_TIMEOUT_SEC,
     WATCHDOG_POLL_SEC,
     get_client_config,
@@ -82,13 +87,6 @@ CODEX_APP_ID = "reta-codex"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
 WILDCARD_BIND_HOSTS = ("0.0.0.0", "::", "")
 MAX_LAUNCH_QUERY_LEN = 256
-
-BROWSER_CANDIDATES = (
-    "chromium",
-    "chromium-browser",
-    "google-chrome",
-    "google-chrome-stable",
-)
 
 ProcessSpawner = Callable[[list[str], Path, dict[str, str]], Any]
 HealthProbe = Callable[[str, int, str], bool]
@@ -120,20 +118,117 @@ def _is_loopback_host(raw_host: str) -> bool:
     return parsed.is_loopback
 
 
-def _open_in_browser(url: str) -> None:
-    for binary in BROWSER_CANDIDATES:
-        resolved = shutil.which(binary)
-        if resolved:
-            subprocess.Popen(
-                [resolved, url],
-                start_new_session=True,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                close_fds=True,
-            )
-            return
-    webbrowser.open(url, new=2)
+def _spawn_detached(cmd: list[str]) -> None:
+    kwargs: dict[str, Any] = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if os.name == "posix":
+        # Isolate browser process from terminal SIGINT.
+        kwargs["start_new_session"] = True
+        kwargs["close_fds"] = True
+    subprocess.Popen(cmd, **kwargs)
+
+
+def open_browser_urls(
+    urls: Sequence[str],
+    *,
+    which_fn: Callable[[str], str | None] = shutil.which,
+    spawn_fn: Callable[[list[str]], None] = _spawn_detached,
+    fallback_open: Callable[..., bool] = webbrowser.open,
+    platform_name: str | None = None,
+    mac_app_exists: Callable[[], bool] | None = None,
+) -> bool:
+    """Open URLs in a single new browser window."""
+    target_urls = [url for url in urls if url]
+    if not target_urls:
+        return False
+
+    active_platform = (platform_name or sys.platform).lower()
+    cmd: list[str] | None = None
+
+    if active_platform.startswith("linux"):
+        for binary in CHROME_LINUX_BINS:
+            resolved = which_fn(binary)
+            if resolved:
+                cmd = [resolved, "--new-window", *target_urls]
+                break
+    elif active_platform == "darwin":
+        open_bin = which_fn("open")
+        has_chrome = (
+            mac_app_exists()
+            if mac_app_exists is not None
+            else CHROME_MAC_APP_PATH.exists()
+        )
+        if open_bin and has_chrome:
+            cmd = [open_bin, "-na", CHROME_MAC_APP, "--args", "--new-window", *target_urls]
+    elif active_platform.startswith("win"):
+        for binary in ("chrome", "chrome.exe"):
+            resolved = which_fn(binary)
+            if resolved:
+                cmd = [resolved, "--new-window", *target_urls]
+                break
+
+    if cmd is not None:
+        try:
+            spawn_fn(cmd)
+            return True
+        except OSError:
+            pass
+
+    opened = bool(fallback_open(target_urls[0], new=1))
+    for extra_url in target_urls[1:]:
+        fallback_open(extra_url, new=2)
+    return opened
+
+
+def open_browser_window(
+    url: str,
+    *,
+    which_fn: Callable[[str], str | None] = shutil.which,
+    spawn_fn: Callable[[list[str]], None] = _spawn_detached,
+    fallback_open: Callable[..., bool] = webbrowser.open,
+    platform_name: str | None = None,
+    mac_app_exists: Callable[[], bool] | None = None,
+) -> bool:
+    """Open URL in new browser window."""
+    return open_browser_urls(
+        [url],
+        which_fn=which_fn,
+        spawn_fn=spawn_fn,
+        fallback_open=fallback_open,
+        platform_name=platform_name,
+        mac_app_exists=mac_app_exists,
+    )
+
+
+def _is_health_url_ready(health_url: str) -> bool:
+    try:
+        with urllib.request.urlopen(health_url, timeout=HEALTH_TIMEOUT_SEC) as resp:
+            return bool(resp.status == HTTPStatus.OK)
+    except (OSError, urllib.error.URLError, ValueError):
+        return False
+
+
+def wait_and_open_studio_urls(
+    health_urls: Sequence[str],
+    open_urls: Sequence[str],
+    *,
+    probe_fn: Callable[[str], bool] = _is_health_url_ready,
+    opener_fn: Callable[[Sequence[str]], bool] = open_browser_urls,
+    timeout_sec: float = STUDIO_WAIT_TIMEOUT_SEC,
+    poll_sec: float = STUDIO_WAIT_POLL_SEC,
+    clock: Callable[[], float] = time.monotonic,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> bool:
+    """Wait for studio servers, then open URLs in one window."""
+    deadline = clock() + timeout_sec
+    while clock() < deadline:
+        if all(probe_fn(url) for url in health_urls):
+            break
+        sleep_fn(poll_sec)
+    return opener_fn(open_urls)
 
 
 def _check_app_health(host: str, port: int, expected_app: str) -> bool:
@@ -878,13 +973,14 @@ def serve_catalog(
     keep_alive: bool = False,
     exit_if_no_client: bool = False,
     theme_file: Path | None = None,
+    opener_fn: Callable[[str], bool] = open_browser_window,
 ) -> int:
-    """Start local palette catalog server or open tab on existing instance."""
+    """Start local palette catalog server or open window on existing instance."""
     target_url = f"http://{host}:{port}/"
     if is_server_running(host, port):
         print(f"Palette catalog already running at http://{host}:{port}")
         if not no_browser:
-            _open_in_browser(target_url)
+            opener_fn(target_url)
             print(f"Opened {target_url}")
         return 0
 
@@ -912,7 +1008,7 @@ def serve_catalog(
 
     print(f"Reta Palette Catalog listening at {target_url} (Ctrl+C to stop)")
     if not no_browser:
-        timer = threading.Timer(BROWSER_LAUNCH_DELAY_SEC, _open_in_browser, args=(target_url,))
+        timer = threading.Timer(BROWSER_LAUNCH_DELAY_SEC, opener_fn, args=(target_url,))
         timer.daemon = True
         timer.start()
 

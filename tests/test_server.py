@@ -16,7 +16,12 @@ from reta_palette.constants import (
     NO_CLIENT_STARTUP_TIMEOUT_SEC,
     VISIBLE_CLIENT_STALE_TIMEOUT_SEC,
 )
-from reta_palette.server import PaletteCatalogServer
+from reta_palette.server import (
+    PaletteCatalogServer,
+    open_browser_urls,
+    open_browser_window,
+    wait_and_open_studio_urls,
+)
 from reta_palette.store import PaletteStoragePaths, PaletteStore
 
 
@@ -294,6 +299,110 @@ class CatalogServerTestCase(unittest.TestCase):
             self.assertEqual(oversized.status, 400)
         finally:
             raw_conn.close()
+
+
+class BrowserWindowLauncherTestCase(unittest.TestCase):
+    def test_launches_chrome_new_window_and_falls_back(self) -> None:
+        url = "http://127.0.0.1:8766/"
+        cases: list[tuple[str, dict[str, str], bool, bool, list[str] | None, bool]] = [
+            (
+                "linux",
+                {"google-chrome": "/usr/bin/google-chrome"},
+                False,
+                False,
+                ["/usr/bin/google-chrome", "--new-window", url],
+                False,
+            ),
+            (
+                "linux",
+                {"chromium": "/usr/bin/chromium"},
+                False,
+                False,
+                ["/usr/bin/chromium", "--new-window", url],
+                False,
+            ),
+            (
+                "darwin",
+                {"open": "/usr/bin/open"},
+                True,
+                False,
+                ["/usr/bin/open", "-na", "Google Chrome", "--args", "--new-window", url],
+                False,
+            ),
+            ("linux", {}, False, False, None, True),
+            ("linux", {"google-chrome": "/usr/bin/google-chrome"}, False, True, None, True),
+        ]
+        for platform_name, bins, mac_has_app, raise_spawn, expected_cmd, expect_fb in cases:
+            with self.subTest(platform=platform_name, bins=bins, raise_spawn=raise_spawn):
+                spawned: list[list[str]] = []
+                fallbacks: list[tuple[str, int]] = []
+
+                def fake_spawn(cmd: list[str]) -> None:
+                    if raise_spawn:
+                        raise OSError("spawn failed")
+                    spawned.append(cmd)
+
+                def fake_fallback(target: str, new: int = 0) -> bool:
+                    fallbacks.append((target, new))
+                    return True
+
+                opened = open_browser_window(
+                    url,
+                    which_fn=bins.get,
+                    spawn_fn=fake_spawn,
+                    fallback_open=fake_fallback,
+                    platform_name=platform_name,
+                    mac_app_exists=lambda: mac_has_app,
+                )
+                self.assertTrue(opened)
+                self.assertEqual(spawned, [] if expected_cmd is None else [expected_cmd])
+                self.assertEqual(fallbacks, [(url, 1)] if expect_fb else [])
+
+    def test_studio_urls_open_together_after_health_wait(self) -> None:
+        urls = [
+            "http://127.0.0.1:8766/",
+            "http://127.0.0.1:8767/codex",
+            "http://127.0.0.1:8765/editor",
+        ]
+        health_urls = [
+            "http://127.0.0.1:8766/api/health",
+            "http://127.0.0.1:8767/api/health",
+            "http://127.0.0.1:8765/api/health",
+        ]
+        spawned: list[list[str]] = []
+        opened = open_browser_urls(
+            urls,
+            which_fn={"google-chrome": "/usr/bin/google-chrome"}.get,
+            spawn_fn=spawned.append,
+            platform_name="linux",
+        )
+        self.assertTrue(opened)
+        self.assertEqual(spawned, [["/usr/bin/google-chrome", "--new-window", *urls]])
+
+        polls = {"count": 0}
+        now = {"t": 0.0}
+        opened_batch: list[list[str]] = []
+
+        def fake_probe(_health_url: str) -> bool:
+            return polls["count"] >= 2
+
+        def fake_sleep(dt: float) -> None:
+            polls["count"] += 1
+            now["t"] += dt
+
+        result = wait_and_open_studio_urls(
+            health_urls,
+            urls,
+            probe_fn=fake_probe,
+            opener_fn=lambda batch: (opened_batch.append(list(batch)) or True),
+            timeout_sec=2.0,
+            poll_sec=0.1,
+            clock=lambda: now["t"],
+            sleep_fn=fake_sleep,
+        )
+        self.assertTrue(result)
+        self.assertEqual(polls["count"], 2)
+        self.assertEqual(opened_batch, [urls])
 
 
 if __name__ == "__main__":

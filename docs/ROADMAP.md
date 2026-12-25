@@ -17,7 +17,7 @@
 - [x] **Store Export Methods**: Store-level CSS, `.gpl`, and external JSON export with derived `fg.base` / `bg.base` (`src/reta_palette/store.py`)
 
 ## HTTP Server & REST API
-- [x] Local multi-threaded HTTP catalog server with single-instance detection and browser auto-launch (`src/reta_palette/server.py`)
+- [x] Local multi-threaded HTTP catalog server with single-instance detection and `--new-window` browser / multi-URL studio auto-launch (`src/reta_palette/server.py`, `src/reta_palette/constants.py`)
 - [x] Tab heartbeat/bye tracking with grace-period watchdog auto-shutdown, `--keep-alive` opt-out, and `SIGTERM`/`SIGTSTP` handling (`src/reta_palette/server.py`, `src/reta_palette/constants.py`)
 - [x] REST endpoints for health, client configuration, palette CRUD, category management, and CSS/GPL downloads (`src/reta_palette/server.py`)
 - [x] Static asset, shared external theme CSS (`reta-ui-theme.css` / `RETA_THEME_FILE`) with bundled build-synced fallback, and catalog HTML serving with MIME allowlist and path traversal guards (`src/reta_palette/server.py`, `src/reta_palette/constants.py`, `setup.py`)
@@ -32,6 +32,6 @@
 - [x] External shared UI theme CSS tokens (`--PALETTE_*`) decoupled from palette data (`~/Masaüstü/reta-studio/reta-ui-theme.css`, `src/reta_palette/static/css/common.css`)
 
 ## CLI, Packaging & Test Suite
-- [x] **CLI & External Sync Targets**: `reta-palette` CLI with `serve`, `generate`, and `export` (`--palettes`, `--gpl`, `--json`, `-o`/`--out`), plus `make export-json` and `make sync-data` targeting `../data/palette.json` (`src/reta_palette/cli.py`, `Makefile`, `pyproject.toml`)
+- [x] **CLI & External Sync Targets**: `reta-palette` CLI with `serve`, `generate`, and `export` (`--palettes`, `--gpl`, `--json`, `-o`/`--out`), plus `make export-json`, `make sync-data`, and additive `make import-data` (`PaletteStore.import_missing_from`) syncing between `palettes.json` and `../data/palette.json` (`src/reta_palette/cli.py`, `src/reta_palette/store.py`, `Makefile`, `pyproject.toml`)
 - [x] Package configuration and developer task targets for install, serve, export, and cleanup (`pyproject.toml`, `Makefile`)
 - [x] Unit test suite, `py_compile` syntax check, colored test runner, and `ruff`/`mypy` (`make check`) targets covering generator math/formatting, store CRUD/seeding/validation, and server routes/lifecycle/security (`tests/run.sh`, `tests/runner.py`, `tests/test_generator.py`, `tests/test_store.py`, `tests/test_server.py`, `Makefile`)
