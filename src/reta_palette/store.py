@@ -36,6 +36,11 @@ from reta_palette.generator import (
 
 PALETTE_NAME_PATTERN = re.compile(rf"^[a-zA-Z0-9][a-zA-Z0-9_-]{{0,{PALETTE_NAME_MAX_LEN - 1}}}$")
 INVALID_CATEGORY_CHARS = set("/\\[]\r\n\t\0")
+ENTRY_FG_KEY = "fg"
+ENTRY_BG_KEY = "bg"
+ENTRY_BASE_TONE_KEY = "base"
+SERIALIZED_FG_KEY = "foreground"
+SERIALIZED_BG_KEY = "background"
 
 
 class StorageError(Exception):
@@ -122,6 +127,50 @@ def _validate_palette_mutation(
     return name, hex_code, material, category
 
 
+def _build_stored_entry(
+    entry: ColorEntry,
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    normalized_hex = validate_hex_color(entry.hex_code)
+    normalized_entry = ColorEntry(
+        name=entry.name,
+        hex_code=normalized_hex,
+        material=entry.material,
+        category=entry.category,
+    )
+    generated = generate_palette(normalized_entry)
+    serialized = palette_to_dict(generated, entry.material)
+
+    # Preserve extra future tone keys when syncing existing entries
+    prev_fg = previous.get(ENTRY_FG_KEY) if previous else None
+    prev_bg = previous.get(ENTRY_BG_KEY) if previous else None
+    fg_tones = dict(prev_fg) if isinstance(prev_fg, dict) else {}
+    bg_tones = dict(prev_bg) if isinstance(prev_bg, dict) else {}
+    fg_tones[ENTRY_BASE_TONE_KEY] = str(serialized[SERIALIZED_FG_KEY][ENTRY_BASE_TONE_KEY])
+    bg_tones[ENTRY_BASE_TONE_KEY] = str(serialized[SERIALIZED_BG_KEY][ENTRY_BASE_TONE_KEY])
+
+    return {
+        "name": entry.name,
+        "hex": normalized_hex,
+        "material": entry.material,
+        "category": entry.category,
+        ENTRY_FG_KEY: fg_tones,
+        ENTRY_BG_KEY: bg_tones,
+    }
+
+
+def _sync_entry_bases(raw_entry: dict[str, Any]) -> dict[str, Any]:
+    raw_material = raw_entry.get("material")
+    material = str(raw_material) if isinstance(raw_material, str) else None
+    entry = ColorEntry(
+        name=str(raw_entry["name"]),
+        hex_code=str(raw_entry["hex"]),
+        material=material,
+        category=str(raw_entry.get("category") or DEFAULT_CATEGORY),
+    )
+    return _build_stored_entry(entry, previous=raw_entry)
+
+
 def _write_json_atomic(target: Path, payload: dict[str, Any]) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = target.with_name(f".{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -172,14 +221,7 @@ class PaletteStore:
                 raise StorageError(f"Failed seeding from '{legacy}': {err}") from err
 
             for item in parsed:
-                entries.append(
-                    {
-                        "name": item.name,
-                        "hex": validate_hex_color(item.hex_code),
-                        "material": item.material,
-                        "category": item.category,
-                    }
-                )
+                entries.append(_build_stored_entry(item))
         else:
             categories.append(DEFAULT_CATEGORY)
 
@@ -225,6 +267,13 @@ class PaletteStore:
         }
 
     def _save_store(self, store: dict[str, Any]) -> None:
+        synced_entries: list[dict[str, Any]] = []
+        for raw_entry in store["entries"]:
+            try:
+                synced_entries.append(_sync_entry_bases(raw_entry))
+            except ValueError as err:
+                raise StorageError(f"Invalid palette entry in store: {err}") from err
+        store["entries"] = synced_entries
         store["categories"] = _deduplicate_categories(store["categories"], store["entries"])
         _write_json_atomic(self._paths.palettes_file, store)
 
@@ -267,12 +316,14 @@ class PaletteStore:
             if any(entry["name"].lower() == name.lower() for entry in store["entries"]):
                 raise ConflictError(f"Palette '--{name}' already exists.")
             store["entries"].append(
-                {
-                    "name": name,
-                    "hex": hex_code,
-                    "material": material,
-                    "category": category,
-                }
+                _build_stored_entry(
+                    ColorEntry(
+                        name=name,
+                        hex_code=hex_code,
+                        material=material,
+                        category=category,
+                    )
+                )
             )
             self._append_category_if_missing(store, category)
             self._save_store(store)
@@ -303,12 +354,14 @@ class PaletteStore:
             if duplicate:
                 raise ConflictError(f"Palette '--{new_name}' already exists.")
 
-            entries[target_idx] = {
-                "name": new_name,
-                "hex": hex_code,
-                "material": material,
-                "category": category,
-            }
+            entries[target_idx] = _build_stored_entry(
+                ColorEntry(
+                    name=new_name,
+                    hex_code=hex_code,
+                    material=material,
+                    category=category,
+                )
+            )
             self._append_category_if_missing(store, category)
             self._save_store(store)
             return self._build_palette_response(store)

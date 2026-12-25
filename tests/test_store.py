@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from reta_palette.store import (
     CategoryRename,
@@ -30,6 +31,16 @@ class PaletteStoreTestCase(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp_dir.cleanup()
 
+    def _assert_persisted_bases(
+        self, response: dict[str, Any], index: int = 0
+    ) -> dict[str, Any]:
+        persisted = json.loads(self.paths.palettes_file.read_text(encoding="utf-8"))
+        entry: dict[str, Any] = persisted["entries"][index]
+        palette = response["palettes"][index]
+        self.assertEqual(entry["fg"]["base"], palette["foreground"]["base"])
+        self.assertEqual(entry["bg"]["base"], palette["background"]["base"])
+        return entry
+
     def test_palette_crud_and_category_merge(self) -> None:
         initial = self.store.list_palettes()
         self.assertEqual(initial["categories"], ["General"])
@@ -40,6 +51,7 @@ class PaletteStoreTestCase(unittest.TestCase):
         )
         self.assertEqual([p["name"] for p in created["palettes"]], ["grass"])
         self.assertIn("Terrain", created["categories"])
+        self._assert_persisted_bases(created)
 
         with self.assertRaises(ConflictError):
             self.store.create_palette(PaletteMutation("GRASS", "#3BB143", None, "Terrain"))
@@ -49,6 +61,7 @@ class PaletteStoreTestCase(unittest.TestCase):
         )
         self.assertEqual(updated["palettes"][0]["name"], "emerald")
         self.assertEqual(updated["palettes"][0]["category"], "Gems")
+        self._assert_persisted_bases(updated)
 
         self.store.create_category("Blocks")
         with self.assertRaises(ConflictError):
@@ -79,6 +92,7 @@ class PaletteStoreTestCase(unittest.TestCase):
         self.assertEqual(seeded["categories"], ["Terrain"])
         self.assertEqual(seeded["palettes"][0]["name"], "mud")
         self.assertTrue(self.paths.palettes_file.is_file())
+        self._assert_persisted_bases(seeded)
 
         self.assertIn("--mud-highlight:", self.store.export_css())
         self.assertIn("mud-bg-dark-3", self.store.export_gpl())
@@ -107,6 +121,42 @@ class PaletteStoreTestCase(unittest.TestCase):
         )
         with self.assertRaises(StorageError):
             self.store.list_palettes()
+
+    def test_legacy_entries_compatibility_and_base_backfill(self) -> None:
+        self.paths.palettes_file.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "categories": ["Terrain"],
+                    "entries": [
+                        {
+                            "name": "dirt",
+                            "hex": "#4A2B0E",
+                            "material": "natural",
+                            "category": "Terrain",
+                        },
+                        {
+                            "name": "stone",
+                            "hex": "#808080",
+                            "material": "natural",
+                            "category": "Terrain",
+                            "fg": {"highlight": "#AAAAAA", "base": "#000000"},
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        listed = self.store.list_palettes()
+        self.assertEqual([p["name"] for p in listed["palettes"]], ["dirt", "stone"])
+
+        self.store.create_category("Props")
+        for idx in range(2):
+            with self.subTest(index=idx):
+                entry = self._assert_persisted_bases(listed, index=idx)
+                if idx == 1:
+                    self.assertEqual(entry["fg"]["highlight"], "#AAAAAA")
 
 
 if __name__ == "__main__":

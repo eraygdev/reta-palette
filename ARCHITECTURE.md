@@ -169,8 +169,8 @@ Browser Tab Bootstraps
 | Category | Artifact / Source | What It Holds | Lifecycle / Ownership |
 | --- | --- | --- | --- |
 | **Static Config (SSOT)** | `constants.py` + `GET /api/config` | `TONE_DEFS`, `DEFAULT_CATEGORY`, `MAX_CATEGORY_LEN`, `PALETTE_NAME_MAX_LEN`, timeouts, route paths, `editorUrl`. | Owned by backend `constants.py`; fetched once at UI startup so JS never duplicates rules or tone metadata. |
-| **Persistent Store** | `palettes.json` (`RETA_PALETTES_FILE`) | `version` (`1`), ordered `categories: string[]`, raw `entries: [{name, hex, material, category}]`. | Mutated atomically only via `PaletteStore` under `RLock`. Seeded once from `my-colors.css` if missing and `seed_if_missing=True`. |
-| **Derived Data (Ephemeral)** | `GeneratedPalette` (`generator.py`) | 10 computed hex tones (`foreground` + `background` 5-tone ramps) and resolved `material` (`natural` / `vibrant`). | **Never persisted to disk**; recomputed deterministically from `entries[]` on read and export. |
+| **Persistent Store** | `palettes.json` (`RETA_PALETTES_FILE`) | `version` (`1`), ordered `categories: string[]`, `entries: [{name, hex, material, category, fg: {base}, bg: {base}}]`. | Mutated atomically only via `PaletteStore` under `RLock`. Seeded once from `my-colors.css` if missing and `seed_if_missing=True`. |
+| **Derived Data (Ephemeral)** | `GeneratedPalette` (`generator.py`) | 10 computed hex tones (`foreground` + `background` 5-tone ramps) and resolved `material` (`natural` / `vibrant`). | Full 5-tone ramps are never persisted; recomputed deterministically from `entries[]` on read and export (only `fg.base` and `bg.base` are synced on write). |
 | **Server Runtime State** | `PaletteCatalogServer` (`server.py`) | `_active_clients` map (`clientId -> monotonic timestamp`), `_has_seen_client`, `_empty_since`, resolved `theme_file`. | In-memory only; guarded by `_clients_lock`. |
 | **Client Runtime State** | `catalog.html` `state` + `BroadcastChannel` | Loaded `palettes`, `categories`, active search/mode/category filters, stage backdrop (`cave`/`sky`/`checker`), modal targets. | In-memory per tab; cross-tab invalidation via `reta-palette-sync` channel and `reta-palette-last-sync` `localStorage` key. |
 | **UI Theme Tokens** | External `reta-ui-theme.css` or bundled `static/css/theme.css` | `--PALETTE_*` CSS variables for surfaces, text, accents, and stage backdrops. | Decoupled from palette data; resolved at server startup via `resolve_theme_file()`. |
@@ -180,7 +180,7 @@ Browser Tab Bootstraps
 ## 6. Architectural Rules & Invariants
 
 1. **Zero Runtime Dependencies:** Production code (`src/reta_palette/`) must remain pure Python 3.10+ stdlib and dependency-free vanilla JS/CSS/HTML.
-2. **Derived Ramps Are Never Stored:** `palettes.json` stores only raw inputs (`name`, `hex`, `material` hint, `category`). All foreground/background tone ramps must be computed deterministically by `generator.py`.
+2. **Full Derived Ramps Are Never Stored:** `palettes.json` stores raw inputs (`name`, `hex`, `material` hint, `category`) plus synced `fg.base` and `bg.base` objects (preserving any extra tone keys). All 5-tone foreground/background ramps must be computed deterministically by `generator.py`.
 3. **Atomic & Synchronized Persistence:** All reads/writes in `PaletteStore` must hold `self._lock` (`RLock`), and every disk write must go through `_write_json_atomic` (`temp file` + `os.replace`) to prevent partial JSON corruption.
 4. **Case-Insensitive Uniqueness & Referential Integrity:** Palette names and category names are unique case-insensitively. Non-empty categories cannot be deleted (`ConflictError` / HTTP 409) until colors are moved, deleted, or explicitly merged via `CategoryRename(merge=True)`.
 5. **Localhost Security & Static Isolation:**

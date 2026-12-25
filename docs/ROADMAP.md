@@ -10,7 +10,7 @@
 - [x] Public Python package API exports (`src/reta_palette/__init__.py`)
 
 ## Palette & Category Persistence Store
-- [x] Thread-safe JSON store with atomic file writes (`src/reta_palette/store.py`)
+- [x] **Thread-Safe JSON Store & Base Tone Persistence**: Atomic JSON writes storing raw color inputs with derived `fg.base` and `bg.base` (`src/reta_palette/store.py`)
 - [x] Automatic seeding from legacy `my-colors.css` when `palettes.json` is missing (`src/reta_palette/store.py`, `src/reta_palette/constants.py`)
 - [x] Palette CRUD operations (`list`, `create`, `update`, `delete`) with name, hex, material, and category validation (`src/reta_palette/store.py`)
 - [x] Category management (`create`, `rename` with merge and case-only support, `delete` with non-empty guard) (`src/reta_palette/store.py`)
