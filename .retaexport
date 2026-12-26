@@ -25,3 +25,10 @@ Thumbs.db
 
 # ##NEWTREE assets
 # assets/
+
+##NEW info
+##ONLY
+/ARCHITECTURE.md
+/AGENTS.md
+/docs/ROADMAP.md
+/docs/CHAT_RULES.md

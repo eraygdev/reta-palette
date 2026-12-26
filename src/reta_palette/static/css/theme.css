@@ -4,7 +4,7 @@
   --PALETTE_SURFACE: #1A1D24;
   --PALETTE_SURFACE_ALT: #222630;
   --PALETTE_BORDER: #2D323E;
-  --PALETTE_SCRIM: rgba(10, 12, 16, 0.76);
+  --PALETTE_SCRIM: color-mix(in srgb, #000000 35%, color-mix(in srgb, var(--PALETTE_BG) 76%, transparent));
 
   /* Typography colors */
   --PALETTE_TXT: #ECEDF0;
@@ -13,11 +13,19 @@
 
   /* Interactive & semantic accents */
   --PALETTE_ACCENT: #5B8CFF;
-  --PALETTE_ACCENT_HOV: #709BFF;
+  --PALETTE_ACCENT_HOV: color-mix(in srgb, var(--PALETTE_ACCENT) 84%, var(--PALETTE_TXT_INV));
   --PALETTE_WARN: #F59E0B;
   --PALETTE_WARN_TXT: #FCD34D;
   --PALETTE_DANGER: #EF4444;
   --PALETTE_DANGER_TXT: #FCA5A5;
+
+  /* Derived translucent surfaces & borders */
+  --PALETTE_TOPBAR_BG: color-mix(in srgb, var(--PALETTE_BG) 94%, transparent);
+  --PALETTE_WARN_SOFT: color-mix(in srgb, var(--PALETTE_WARN) 14%, transparent);
+  --PALETTE_WARN_BORDER: color-mix(in srgb, var(--PALETTE_WARN) 45%, transparent);
+  --PALETTE_DANGER_SOFT: color-mix(in srgb, var(--PALETTE_DANGER) 14%, transparent);
+  --PALETTE_DANGER_BORDER: color-mix(in srgb, var(--PALETTE_DANGER) 40%, transparent);
+  --PALETTE_DOT_BORDER: color-mix(in srgb, var(--PALETTE_TXT_INV) 25%, transparent);
 
   /* Preview stage backdrops */
   --PALETTE_STAGE_CAVE: #14161D;
@@ -25,7 +33,16 @@
   --PALETTE_STAGE_CHK_A: #2A2D37;
   --PALETTE_STAGE_CHK_B: #323642;
 
-  /* Typography families */
+  /* Typography & layout scale */
   --PALETTE_FONT_SANS: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --PALETTE_FONT_MONO: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --PALETTE_FS_MODAL_TITLE: 1.05rem;
+  --PALETTE_FS_BASE: 0.86rem;
+  --PALETTE_FS_SM: 0.8rem;
+  --PALETTE_FS_XS: 0.72rem;
+  --PALETTE_RADIUS_SM: 6px;
+  --PALETTE_RADIUS_MD: 8px;
+  --PALETTE_RADIUS_LG: 12px;
+  --PALETTE_RADIUS_MODAL: 14px;
+  --PALETTE_RADIUS_PILL: 999px;
 }
