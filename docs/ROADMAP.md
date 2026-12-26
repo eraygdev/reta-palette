@@ -24,7 +24,7 @@
 - [x] Request security guards enforcing allowed `Host`, same-origin `Origin`/`Referer`, JSON `Content-Type`, and 2 MB body limit (`src/reta_palette/server.py`, `src/reta_palette/constants.py`)
 
 ## Web Catalog UI
-- [x] Responsive catalog interface grouped by category with live search, mode filters, category chips, and preview backdrop switcher (`Cave`, `Sky`, `Grid`) (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/css/common.css`)
+- [x] Compact responsive catalog interface with split-view category sidebar (collapsing to horizontal strip on narrow/short screens), live search, segmented mode/backdrop controls (`Cave`, `Sky`, `Grid`), high-density palette cards, and 2-column add/edit form modal (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/css/common.css`)
 - [x] 64x64 pixel-art FG/BG preview canvas renderer and interactive swatches with click-to-copy HEX and Shift+Click-to-copy CSS variable (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/js/core.js`)
 - [x] Modals for adding/editing palettes, confirming deletions, and managing/renaming/merging categories (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/css/common.css`)
 - [x] Client-side `.gpl` downloads, CSS snippet copy, server export links, and optional external pixel editor links (`src/reta_palette/templates/catalog.html`, `src/reta_palette/static/js/core.js`)
